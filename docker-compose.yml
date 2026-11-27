@@ -1,0 +1,86 @@
+name: detox-billing
+
+x-app-env: &app-env
+  DEBUG: ${DEBUG:-False}
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost},localhost,127.0.0.1
+  DATABASE_URL: postgres://detox:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/detox_billing
+  REDIS_URL: redis://redis:6379/1
+  TZ: Asia/Dhaka
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: detox_billing
+      POSTGRES_USER: detox
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: Asia/Dhaka
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U detox -d detox_billing"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  web:
+    build: .
+    image: detox-billing:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      <<: *app-env
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
+      DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME:-}
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
+      DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    volumes:
+      - media:/app/media
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/healthz/', headers={'X-Forwarded-Proto': 'https'}), timeout=4)"
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 45s
+
+  reminders:
+    image: detox-billing:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      <<: *app-env
+      RUN_MIGRATIONS: "0"
+      REMINDER_HOUR: ${REMINDER_HOUR:-10}
+    command: ["/app/docker/reminder-loop.sh"]
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - media:/app/media
+
+volumes:
+  pgdata:
+  media:

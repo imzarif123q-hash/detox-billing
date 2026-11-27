@@ -1,0 +1,24 @@
+{
+  "name": "detox-tech-billing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Frontend build for the Detox Tech BD billing application",
+  "scripts": {
+    "vendor": "node scripts/copy-vendor.js",
+    "build:css": "tailwindcss -c tailwind.config.js -i static/src/input.css -o static/css/app.css --minify",
+    "watch:css": "tailwindcss -c tailwind.config.js -i static/src/input.css -o static/css/app.css --watch",
+    "build": "npm run vendor && npm run build:css",
+    "dev": "npm run vendor && npm run watch:css"
+  },
+  "dependencies": {
+    "alpinejs": "3.14.8",
+    "chart.js": "4.4.7",
+    "htmx.org": "2.0.4"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
