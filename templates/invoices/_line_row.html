@@ -1,0 +1,59 @@
+<div class="px-4 py-3" data-line-row{% if form.DELETE.value %} style="display:none"{% endif %}>
+  <input type="checkbox" name="{{ delete_name }}" id="id_{{ delete_name }}" class="hidden" data-delete{% if form.DELETE.value %} checked{% endif %}>
+  {{ form.product }}
+  <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_5rem_7.5rem_5rem_7.5rem_2rem] lg:items-start">
+    <div{% if form.description.errors %} class="has-error"{% endif %}>
+      <label class="label lg:sr-only" for="{{ form.description.id_for_label }}">Description</label>
+      {{ form.description }}
+    </div>
+    <div{% if form.quantity.errors %} class="has-error"{% endif %}>
+      <label class="label lg:sr-only" for="{{ form.quantity.id_for_label }}">Qty</label>
+      {{ form.quantity }}
+    </div>
+    <div{% if form.unit_price.errors %} class="has-error"{% endif %}>
+      <label class="label lg:sr-only" for="{{ form.unit_price.id_for_label }}">Unit price</label>
+      {{ form.unit_price }}
+    </div>
+    <div{% if form.vat_rate.errors %} class="has-error"{% endif %}>
+      <label class="label lg:sr-only" for="{{ form.vat_rate.id_for_label }}">VAT %</label>
+      {{ form.vat_rate }}
+    </div>
+    <div class="flex items-center justify-between lg:h-8 lg:justify-end">
+      <span class="label mb-0 lg:hidden">Amount</span>
+      <span id="line-total-{{ index }}" class="tabular-nums text-sm font-medium text-slate-900">0.00</span>
+    </div>
+    <div class="flex justify-end lg:block">
+      <button type="button" class="btn btn-ghost btn-sm px-1.5 text-slate-500 hover:text-red-700" data-remove-row aria-label="Remove line">
+        {% include "components/_icon.html" with name="trash" class="h-4 w-4" %}
+      </button>
+    </div>
+  </div>
+  <div class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-[9rem_5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+    <div>
+      <label class="label" for="{{ form.sku.id_for_label }}">SKU</label>
+      {{ form.sku }}
+    </div>
+    <div>
+      <label class="label" for="{{ form.unit.id_for_label }}">Unit</label>
+      {{ form.unit }}
+    </div>
+    <div>
+      <label class="label" for="{{ form.warranty.id_for_label }}">Warranty</label>
+      {{ form.warranty }}
+    </div>
+    <div>
+      <label class="label" for="{{ form.serial_number.id_for_label }}">Serial number</label>
+      {{ form.serial_number }}
+    </div>
+    <div>
+      <label class="label" for="{{ form.warranty_note.id_for_label }}">Warranty note</label>
+      {{ form.warranty_note }}
+    </div>
+  </div>
+  {% if form.errors and not form.DELETE.value %}
+  <div class="mt-2 space-y-0.5">
+    {% for error in form.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    {% for item in form %}{% for error in item.errors %}<p class="field-error">{{ item.label }}: {{ error }}</p>{% endfor %}{% endfor %}
+  </div>
+  {% endif %}
+</div>

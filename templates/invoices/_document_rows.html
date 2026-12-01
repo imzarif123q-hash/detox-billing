@@ -1,0 +1,74 @@
+<dl class="grid grid-cols-2 gap-3 border-b border-slate-200 p-3 {% if is_quotation %}sm:grid-cols-2{% else %}sm:grid-cols-4{% endif %}">
+  <div>
+    <dt class="kpi-label">Issued {% if is_quotation %}quotations{% else %}invoices{% endif %}</dt>
+    <dd class="mt-0.5 text-base font-semibold tabular-nums text-slate-900">{{ totals.count }}</dd>
+  </div>
+  <div>
+    <dt class="kpi-label">Total value</dt>
+    <dd class="mt-0.5 text-base font-semibold tabular-nums text-slate-900">{{ totals.total|bdt }}</dd>
+  </div>
+  {% if not is_quotation %}
+  <div>
+    <dt class="kpi-label">Paid</dt>
+    <dd class="mt-0.5 text-base font-semibold tabular-nums text-slate-900">{{ totals.paid|bdt }}</dd>
+  </div>
+  <div>
+    <dt class="kpi-label">Balance due</dt>
+    <dd class="mt-0.5 text-base font-semibold tabular-nums {% if totals.balance > 0 %}text-slate-900{% endif %}">{{ totals.balance|bdt }}</dd>
+  </div>
+  {% endif %}
+</dl>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Number</th>
+        <th>Client</th>
+        <th>Date</th>
+        <th>{% if is_quotation %}Valid until{% else %}Due{% endif %}</th>
+        <th>Status</th>
+        {% if not is_quotation %}<th>Consignment</th>{% endif %}
+        <th class="num">Total</th>
+        {% if not is_quotation %}<th class="num">Balance</th>{% endif %}
+        <th class="text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in documents %}
+      <tr>
+        <td><a href="{{ d.get_absolute_url }}" class="mono link">{{ d.number }}</a></td>
+        <td class="max-w-[16rem]">
+          <p class="truncate text-slate-900">{{ d.bill_name|default:d.client.name }}</p>
+          <p class="mono text-slate-500">{{ d.bill_phone|default:d.client.phone }}</p>
+        </td>
+        <td class="whitespace-nowrap text-slate-600">{{ d.issue_date|date:"d/m/Y" }}</td>
+        <td class="whitespace-nowrap text-slate-600">
+          {% if is_quotation %}{{ d.valid_until|date:"d/m/Y"|default:"-" }}
+          {% else %}{{ d.due_date|date:"d/m/Y"|default:"-" }}{% if d.days_overdue %}<p class="text-xs text-red-700">{{ d.days_overdue }} day{{ d.days_overdue|pluralize }} late</p>{% endif %}{% endif %}
+        </td>
+        <td>
+          {% include "components/_status_badge.html" with status=d.status label=d.display_status %}
+          {% if d.is_cod %}<span class="badge badge-slate">COD</span>{% endif %}
+        </td>
+        {% if not is_quotation %}<td class="mono">{{ d.courier_tracking_id|default:"-" }}</td>{% endif %}
+        <td class="num whitespace-nowrap">{{ d.grand_total|bdt }}</td>
+        {% if not is_quotation %}<td class="num whitespace-nowrap">{% if d.status == "draft" or d.status == "cancelled" %}-{% else %}{{ d.balance_due|bdt }}{% endif %}</td>{% endif %}
+        <td>
+          <div class="flex items-center justify-end gap-1">
+            <a href="{% url 'invoices:pdf' d.pk %}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">PDF</a>
+            {% if d.is_editable %}<a href="{% url 'invoices:update' d.pk %}" class="btn btn-ghost btn-sm">Edit</a>{% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="{% if is_quotation %}7{% else %}9{% endif %}" class="empty">
+          No {% if is_quotation %}quotations{% else %}invoices{% endif %} match these filters.
+          <a href="{% if is_quotation %}{% url 'invoices:quotation-create' %}{% else %}{% url 'invoices:create' %}{% endif %}" class="link">Create one</a>.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "components/_pagination.html" %}

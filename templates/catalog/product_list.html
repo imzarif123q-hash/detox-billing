@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Catalog{% endblock %}
+{% block page_title %}Catalog{% endblock %}
+{% block page_actions %}
+  {% if user.can_manage_finance %}
+  <a href="{% url 'catalog:product-create' %}" class="btn btn-primary">
+    {% include "components/_icon.html" with name="plus" class="h-4 w-4" %}New product
+  </a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+{% if snapshot %}
+<section class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Inventory summary">
+  <div class="kpi"><p class="kpi-label">Units in stock</p><p class="kpi-value text-xl">{{ snapshot.units }}</p></div>
+  <div class="kpi"><p class="kpi-label">Stock at cost</p><p class="kpi-value text-xl">{{ snapshot.cost_value|bdt:0 }}</p></div>
+  <div class="kpi"><p class="kpi-label">Stock at retail</p><p class="kpi-value text-xl">{{ snapshot.retail_value|bdt:0 }}</p></div>
+  <a href="?stock=low" class="kpi"><p class="kpi-label">Low stock</p><p class="kpi-value text-xl {% if snapshot.low_count %}text-amber-700{% endif %}">{{ snapshot.low_count }}</p></a>
+  <a href="?stock=out" class="kpi"><p class="kpi-label">Out of stock</p><p class="kpi-value text-xl {% if snapshot.out_count %}text-red-700{% endif %}">{{ snapshot.out_count }}</p></a>
+</section>
+{% endif %}
+
+<form method="get" action="{% url 'catalog:product-list' %}" class="mb-3 flex flex-wrap items-end gap-2"
+      hx-get="{% url 'catalog:product-list' %}" hx-target="#results" hx-push-url="true" hx-sync="this:replace"
+      hx-trigger="input delay:300ms, change, submit">
+  <div class="w-full sm:w-64">
+    <label class="label" for="f-q">Search</label>
+    <input id="f-q" type="search" name="q" value="{{ filters.q }}" class="input" placeholder="Name, SKU or brand" autocomplete="off">
+  </div>
+  <div>
+    <label class="label" for="f-category">Category</label>
+    <select id="f-category" name="category" class="input select">
+      <option value="">All categories</option>
+      {% for value, label in categories %}<option value="{{ value }}"{% if filters.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-brand">Brand</label>
+    <select id="f-brand" name="brand" class="input select">
+      <option value="">All brands</option>
+      {% for b in brands %}<option value="{{ b }}"{% if filters.brand == b %} selected{% endif %}>{{ b }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-stock">Stock</label>
+    <select id="f-stock" name="stock" class="input select">
+      <option value="">Any</option>
+      <option value="in"{% if filters.stock == "in" %} selected{% endif %}>Available</option>
+      <option value="low"{% if filters.stock == "low" %} selected{% endif %}>Low stock</option>
+      <option value="out"{% if filters.stock == "out" %} selected{% endif %}>Out of stock</option>
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-status">Status</label>
+    <select id="f-status" name="status" class="input select">
+      <option value="">All</option>
+      <option value="active"{% if filters.status == "active" %} selected{% endif %}>Active</option>
+      <option value="inactive"{% if filters.status == "inactive" %} selected{% endif %}>Inactive</option>
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-sort">Sort</label>
+    <select id="f-sort" name="sort" class="input select">
+      <option value="name"{% if filters.sort == "name" or not filters.sort %} selected{% endif %}>Name A to Z</option>
+      <option value="-name"{% if filters.sort == "-name" %} selected{% endif %}>Name Z to A</option>
+      <option value="price"{% if filters.sort == "price" %} selected{% endif %}>Price, low to high</option>
+      <option value="-price"{% if filters.sort == "-price" %} selected{% endif %}>Price, high to low</option>
+      <option value="stock"{% if filters.sort == "stock" %} selected{% endif %}>Stock, low to high</option>
+      <option value="-stock"{% if filters.sort == "-stock" %} selected{% endif %}>Stock, high to low</option>
+      <option value="recent"{% if filters.sort == "recent" %} selected{% endif %}>Recently updated</option>
+    </select>
+  </div>
+  <a href="{% url 'catalog:product-list' %}" class="btn btn-ghost">Clear</a>
+</form>
+
+<div class="card" id="results">
+  {% include "catalog/_product_rows.html" %}
+</div>
+{% endblock %}

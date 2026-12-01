@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}VAT summary{% endblock %}
+{% block page_title %}VAT summary{% endblock %}
+{% block page_subtitle %}<p class="mt-0.5 text-xs text-slate-500">{{ date_from|date:"d/m/Y" }} to {{ date_to|date:"d/m/Y" }}. Issued invoices only. Courier charges are outside the VAT base.</p>{% endblock %}
+{% block page_actions %}<a href="{% url 'reports:index' %}" class="btn btn-secondary">All reports</a>{% endblock %}
+
+{% block content %}
+{% include "reports/_range_form.html" %}
+
+<section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Totals">
+  <div class="kpi"><p class="kpi-label">Invoices</p><p class="kpi-value">{{ report.totals.count }}</p></div>
+  <div class="kpi"><p class="kpi-label">Taxable value</p><p class="kpi-value">{{ report.totals.taxable|bdt:0 }}</p></div>
+  <div class="kpi"><p class="kpi-label">VAT charged</p><p class="kpi-value">{{ report.totals.vat|bdt:0 }}</p></div>
+  <div class="kpi"><p class="kpi-label">Courier charges</p><p class="kpi-value">{{ report.totals.courier|bdt:0 }}</p></div>
+  <div class="kpi"><p class="kpi-label">AIT deducted</p><p class="kpi-value">{{ report.totals.ait|bdt:0 }}</p></div>
+</section>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">By VAT rate</h2></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>VAT rate</th><th class="num">Lines</th><th class="num">Taxable value</th><th class="num">VAT</th></tr></thead>
+        <tbody>
+          {% for row in report.by_rate %}
+          <tr><td>{{ row.rate|floatformat:"-2" }}%</td><td class="num">{{ row.lines }}</td><td class="num whitespace-nowrap">{{ row.taxable|bdt }}</td><td class="num whitespace-nowrap">{{ row.vat|bdt }}</td></tr>
+          {% empty %}<tr><td colspan="4" class="empty">No data.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">By month</h2></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Month</th><th class="num">Invoices</th><th class="num">Taxable</th><th class="num">VAT</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          {% for row in report.monthly %}
+          <tr><td>{{ row.period|date:"F Y" }}</td><td class="num">{{ row.count }}</td><td class="num whitespace-nowrap">{{ row.taxable|bdt }}</td><td class="num whitespace-nowrap">{{ row.vat|bdt }}</td><td class="num whitespace-nowrap">{{ row.total|bdt }}</td></tr>
+          {% empty %}<tr><td colspan="5" class="empty">No data.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="card mt-4">
+  <div class="card-header"><h2 class="card-title">VAT register</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Date</th><th>Invoice</th><th>Client</th><th>Client BIN</th><th>Client TIN</th><th class="num">Taxable</th><th class="num">VAT</th><th class="num">Courier</th><th class="num">AIT</th><th class="num">Total</th></tr>
+      </thead>
+      <tbody>
+        {% for inv in page_obj %}
+        <tr>
+          <td class="whitespace-nowrap text-slate-600">{{ inv.issue_date|date:"d/m/Y" }}</td>
+          <td><a href="{{ inv.get_absolute_url }}" class="mono link">{{ inv.number }}</a></td>
+          <td class="max-w-[14rem] truncate">{{ inv.bill_name }}</td>
+          <td class="mono">{{ inv.bill_bin|default:"-" }}</td>
+          <td class="mono">{{ inv.bill_tin|default:"-" }}</td>
+          <td class="num whitespace-nowrap">{{ inv.taxable_amount|bdt }}</td>
+          <td class="num whitespace-nowrap">{{ inv.vat_amount|bdt }}</td>
+          <td class="num whitespace-nowrap">{{ inv.courier_charge|bdt }}</td>
+          <td class="num whitespace-nowrap">{{ inv.ait_amount|bdt }}</td>
+          <td class="num whitespace-nowrap font-medium">{{ inv.grand_total|bdt }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="empty">No issued invoices in this period.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if report.totals.count %}
+      <tfoot>
+        <tr class="border-t-2 border-slate-300 bg-slate-50 font-semibold">
+          <td class="px-3 py-2" colspan="5">Total, all pages</td>
+          <td class="num px-3 py-2">{{ report.totals.taxable|bdt }}</td>
+          <td class="num px-3 py-2">{{ report.totals.vat|bdt }}</td>
+          <td class="num px-3 py-2">{{ report.totals.courier|bdt }}</td>
+          <td class="num px-3 py-2">{{ report.totals.ait|bdt }}</td>
+          <td class="num px-3 py-2">{{ report.totals.total|bdt }}</td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+  {% include "components/_pagination.html" %}
+</section>
+
+{% if report.cancelled_count %}
+<section class="card mt-4">
+  <div class="card-header"><h2 class="card-title">Cancelled invoices in this period</h2><span class="text-xs text-slate-500">{{ report.cancelled_count }} not counted above</span></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Invoice</th><th>Client</th><th class="num">Total</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for inv in report.cancelled %}
+        <tr>
+          <td class="whitespace-nowrap text-slate-600">{{ inv.issue_date|date:"d/m/Y" }}</td>
+          <td><a href="{{ inv.get_absolute_url }}" class="mono link">{{ inv.number }}</a></td>
+          <td>{{ inv.bill_name }}</td>
+          <td class="num whitespace-nowrap">{{ inv.grand_total|bdt }}</td>
+          <td class="text-slate-600">{{ inv.cancel_reason|default:"-" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<p class="mt-4 text-xs text-slate-500">This is a working summary to help prepare your VAT return. It does not reproduce the NBR Mushak form layouts, so confirm the format with your VAT consultant.</p>
+{% endblock %}

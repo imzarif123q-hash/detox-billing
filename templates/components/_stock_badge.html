@@ -1,0 +1,4 @@
+{% if p.stock_status == "out" %}<span class="badge badge-red">Out of stock</span>
+{% elif p.stock_status == "low" %}<span class="badge badge-amber">{{ p.stock_quantity }} left</span>
+{% elif p.stock_status == "in" %}<span class="badge badge-green">{{ p.stock_quantity }} in stock</span>
+{% else %}<span class="badge badge-slate">Not tracked</span>{% endif %}

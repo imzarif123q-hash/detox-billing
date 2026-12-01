@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_actions %}
+  <a href="{% if document %}{{ document.get_absolute_url }}{% elif is_quotation %}{% url 'invoices:quotation-list' %}{% else %}{% url 'invoices:list' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+{% endblock %}
+
+{% block content %}
+<div id="calc-trigger" class="hidden" aria-hidden="true"
+     hx-post="{% url 'invoices:calculate' %}" hx-include="#doc-form" hx-target="#totals" hx-swap="innerHTML" hx-sync="this:replace"
+     hx-trigger="load, recalc, input[!target.hasAttribute('data-nocalc')] from:#doc-form delay:300ms, change[!target.hasAttribute('data-nocalc')] from:#doc-form delay:150ms"></div>
+
+<form method="post" id="doc-form" novalidate>
+  {% csrf_token %}
+  {{ formset.management_form }}
+
+  {% if form.errors or formset.total_error_count %}
+  <div class="alert alert-error mb-4" role="alert">
+    <div class="space-y-0.5">
+      <p class="font-medium">The document could not be saved. Fix the highlighted fields and try again.</p>
+      {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      {% for error in formset.non_form_errors %}<p>{{ error }}</p>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_23rem]">
+    <div class="space-y-4">
+      <section class="card">
+        <div class="card-header"><h2 class="card-title">Client</h2></div>
+        <div class="card-body space-y-3">
+          <div id="client-picker" class="relative">
+            <label class="label" for="client-q">Find client</label>
+            <input id="client-q" type="search" name="q" form="detached" data-nocalc autocomplete="off" class="input"
+                   placeholder="Search by name, phone or code"
+                   hx-get="{% url 'clients:search' %}" hx-trigger="input changed delay:250ms, focus" hx-target="#client-results" hx-swap="innerHTML">
+            <ul id="client-results" class="absolute z-20 mt-1 max-h-64 w-full divide-y divide-slate-100 overflow-y-auto rounded-md border border-slate-200 bg-white shadow-lg empty:hidden"></ul>
+          </div>
+          {% include "components/_field.html" with field=form.client %}
+          <div id="client-panel" hx-get="{% url 'invoices:client-panel' %}" hx-trigger="change from:#id_client" hx-include="#id_client" hx-target="this" hx-swap="innerHTML">
+            {% if client_panel %}
+              {% include "invoices/_client_panel.html" with client=client_panel.client summary=client_panel.summary rates=client_panel.rates zone=client_panel.zone due_days=client_panel.due_days valid_days=client_panel.valid_days vat_default=client_panel.vat_default needs_bin=client_panel.needs_bin %}
+            {% else %}
+              <p class="help">Select a client to see their balance, BIN status and courier rates.</p>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Line items</h2>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-blank>{% include "components/_icon.html" with name="plus" class="h-3.5 w-3.5" %}Custom line</button>
+        </div>
+        <div class="border-b border-slate-200 p-4">
+          <div id="product-picker" class="relative max-w-xl">
+            <label class="label" for="product-q">Add product from catalog</label>
+            <input id="product-q" type="search" name="q" form="detached" data-nocalc autocomplete="off" class="input"
+                   placeholder="Search by name, SKU or brand"
+                   hx-get="{% url 'catalog:product-search' %}" hx-trigger="input changed delay:250ms, focus" hx-target="#product-results" hx-swap="innerHTML">
+            <ul id="product-results" class="absolute z-20 mt-1 max-h-72 w-full divide-y divide-slate-100 overflow-y-auto rounded-md border border-slate-200 bg-white shadow-lg empty:hidden"></ul>
+          </div>
+        </div>
+        <div class="hidden border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-500 lg:grid lg:grid-cols-[minmax(0,1fr)_5rem_7.5rem_5rem_7.5rem_2rem] lg:gap-3">
+          <span>Description</span><span>Qty</span><span>Unit price</span><span>VAT %</span><span class="text-right">Amount</span><span></span>
+        </div>
+        <div id="line-rows" class="divide-y divide-slate-100" data-company-vat="{{ company_vat_rate }}">
+          {% for line_form in formset.forms %}
+            {% with delete_name=line_form.prefix|add:"-DELETE" %}
+              {% include "invoices/_line_row.html" with form=line_form index=forloop.counter0 delete_name=delete_name %}
+            {% endwith %}
+          {% endfor %}
+        </div>
+        <p class="border-t border-slate-200 px-4 py-2 text-xs text-slate-500">Prices, VAT and warranty fill in from the catalog and can be changed per line. Use a custom line for services or items not in the catalog.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2 class="card-title">Notes and terms</h2></div>
+        <div class="card-body grid gap-4">
+          {% include "components/_field.html" with field=form.notes %}
+          {% include "components/_field.html" with field=form.internal_notes %}
+          {% include "components/_field.html" with field=form.terms %}
+        </div>
+      </section>
+    </div>
+
+    <div class="space-y-4">
+      <section class="card">
+        <div class="card-header"><h2 class="card-title">Document</h2></div>
+        <div class="card-body grid gap-3">
+          {% include "components/_field.html" with field=form.issue_date %}
+          {% if form.due_date %}{% include "components/_field.html" with field=form.due_date %}{% endif %}
+          {% if form.valid_until %}{% include "components/_field.html" with field=form.valid_until %}{% endif %}
+          {% include "components/_field.html" with field=form.print_language %}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2 class="card-title">Tax and discount</h2></div>
+        <div class="card-body grid gap-3">
+          {% include "components/_field.html" with field=form.vat_enabled %}
+          <div class="grid grid-cols-2 gap-3">
+            {% include "components/_field.html" with field=form.discount_type %}
+            {% include "components/_field.html" with field=form.discount_value %}
+          </div>
+          {% include "components/_field.html" with field=form.ait_rate %}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2 class="card-title">Delivery</h2></div>
+        <div class="card-body grid gap-3">
+          {% include "components/_field.html" with field=form.courier_name %}
+          <div class="grid grid-cols-2 gap-3">
+            {% include "components/_field.html" with field=form.courier_zone %}
+            {% include "components/_field.html" with field=form.courier_service %}
+          </div>
+          {% include "components/_field.html" with field=form.courier_charge %}
+          {% if form.courier_tracking_id %}{% include "components/_field.html" with field=form.courier_tracking_id %}{% endif %}
+          {% if form.is_cod %}{% include "components/_field.html" with field=form.is_cod %}{% endif %}
+        </div>
+      </section>
+
+      <div class="space-y-4 xl:sticky xl:top-4">
+        <section class="card">
+          <div class="card-header"><h2 class="card-title">Totals</h2></div>
+          <div class="card-body" id="totals" aria-live="polite">
+            <p class="text-xs text-slate-500">Calculating totals.</p>
+          </div>
+        </section>
+        <div class="flex flex-wrap gap-2">
+          <button type="submit" name="action" value="save" class="btn btn-secondary flex-1">{% if is_quotation and document and document.status != "draft" %}Save changes{% else %}Save draft{% endif %}</button>
+          {% if is_quotation %}
+            {% if not document or document.status == "draft" %}<button type="submit" name="action" value="send" class="btn btn-primary flex-1">Save and mark sent</button>{% endif %}
+          {% else %}
+            <button type="submit" name="action" value="issue" class="btn btn-primary flex-1">Save and issue</button>
+          {% endif %}
+        </div>
+        {% if not is_quotation %}<p class="text-xs text-slate-500">Issuing deducts stock and locks the lines. Save as a draft to keep editing.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+{{ builder_config|json_script:"builder-config" }}
+<script>
+  (function () {
+    var configNode = document.getElementById("builder-config");
+    var form = document.getElementById("doc-form");
+    var rows = document.getElementById("line-rows");
+    var total = document.getElementById("id_form-TOTAL_FORMS");
+    var trigger = document.getElementById("calc-trigger");
+    if (!configNode || !form || !rows || !total || !trigger) { return; }
+
+    var config = JSON.parse(configNode.textContent);
+    var companyVat = rows.getAttribute("data-company-vat") || "15";
+
+    function recalc() {
+      if (window.htmx) { window.htmx.trigger(trigger, "recalc"); }
+    }
+    function byId(id) { return document.getElementById(id); }
+    function setValue(id, value) {
+      var element = byId(id);
+      if (element && value !== undefined && value !== "") { element.value = value; }
+    }
+    function field(row, suffix) { return row.querySelector('[name$="-' + suffix + '"]'); }
+    function isHidden(row) { return row.style.display === "none"; }
+    function isBlank(row) {
+      var description = field(row, "description");
+      var product = field(row, "product");
+      var price = field(row, "unit_price");
+      return !(description && description.value.trim()) &&
+             !(product && product.value) &&
+             !(price && price.value.trim());
+    }
+    function markDeleted(row) {
+      var box = row.querySelector("[data-delete]");
+      if (box) { box.checked = true; }
+      row.style.display = "none";
+    }
+    function addDays(iso, days) {
+      var parts = iso.split("-").map(Number);
+      if (parts.length !== 3 || isNaN(days)) { return iso; }
+      return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days)).toISOString().slice(0, 10);
+    }
+
+    function addRow(productId) {
+      var index = parseInt(total.value, 10) || 0;
+      total.value = index + 1;
+      var url = config.lineRowUrl + "?index=" + index + (productId ? "&product=" + encodeURIComponent(productId) : "");
+      return fetch(url, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } })
+        .then(function (response) {
+          if (!response.ok) { throw new Error(String(response.status)); }
+          return response.text();
+        })
+        .then(function (html) {
+          if (productId) {
+            rows.querySelectorAll("[data-line-row]").forEach(function (row) {
+              if (!isHidden(row) && isBlank(row)) { markDeleted(row); }
+            });
+          }
+          rows.insertAdjacentHTML("beforeend", html);
+          var added = rows.lastElementChild;
+          if (!productId) {
+            var vat = field(added, "vat_rate");
+            if (vat) { vat.value = companyVat; }
+          }
+          var focusTarget = field(added, productId ? "quantity" : "description");
+          if (focusTarget) { focusTarget.focus(); }
+          recalc();
+        })
+        .catch(function () {
+          showToast("Could not add the line. Reload the page and try again.", "error");
+        });
+    }
+
+    function clearPicker(kind) {
+      var list = byId(kind + "-results");
+      var input = byId(kind === "product" ? "product-q" : "client-q");
+      if (list) { list.innerHTML = ""; }
+      if (input) { input.value = ""; }
+    }
+
+    function applyClientDefaults(data) {
+      setValue("id_courier_zone", data.zone);
+      var service = byId("id_courier_service");
+      var express = service && service.value === "express";
+      setValue("id_courier_charge", express ? data.express : data.standard);
+      var vat = byId("id_vat_enabled");
+      if (vat) { vat.checked = data.vat === "1"; }
+      var issue = byId("id_issue_date");
+      if (issue && issue.value) {
+        var due = byId("id_due_date");
+        var valid = byId("id_valid_until");
+        if (due) { due.value = addDays(issue.value, parseInt(data.dueDays, 10)); }
+        if (valid) { valid.value = addDays(issue.value, parseInt(data.validDays, 10)); }
+      }
+      recalc();
+    }
+
+    function refreshCourier() {
+      var zone = byId("id_courier_zone");
+      var service = byId("id_courier_service");
+      if (!zone || !service) { return; }
+      var url = config.courierRateUrl + "?zone=" + encodeURIComponent(zone.value) + "&service=" + encodeURIComponent(service.value);
+      fetch(url, { credentials: "same-origin" })
+        .then(function (response) { return response.ok ? response.json() : Promise.reject(); })
+        .then(function (data) { setValue("id_courier_charge", data.charge); recalc(); })
+        .catch(function () { showToast("Could not load the courier rate.", "error"); });
+    }
+
+    rows.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-remove-row]");
+      if (!button) { return; }
+      markDeleted(button.closest("[data-line-row]"));
+      recalc();
+    });
+
+    document.addEventListener("click", function (event) {
+      var addButton = event.target.closest("[data-add-product]");
+      if (addButton) {
+        addRow(addButton.getAttribute("data-add-product"));
+        clearPicker("product");
+        return;
+      }
+      var clientButton = event.target.closest("[data-pick-client]");
+      if (clientButton) {
+        var select = byId("id_client");
+        if (select) {
+          select.value = clientButton.getAttribute("data-pick-client");
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        clearPicker("client");
+        return;
+      }
+      if (event.target.closest("[data-add-blank]")) {
+        addRow(null);
+        return;
+      }
+      ["product", "client"].forEach(function (kind) {
+        var box = byId(kind + "-picker");
+        if (box && !box.contains(event.target)) {
+          var list = byId(kind + "-results");
+          if (list) { list.innerHTML = ""; }
+        }
+      });
+    });
+
+    document.body.addEventListener("htmx:afterSwap", function (event) {
+      var target = event.detail && event.detail.target;
+      if (!target || target.id !== "client-panel") { return; }
+      var info = target.querySelector("[data-client-defaults]");
+      if (info) { applyClientDefaults(info.dataset); }
+    });
+
+    ["id_courier_zone", "id_courier_service"].forEach(function (id) {
+      var element = byId(id);
+      if (element) { element.addEventListener("change", refreshCourier); }
+    });
+
+    rows.querySelectorAll("[data-line-row]").forEach(function (row) {
+      if (isBlank(row)) {
+        var vat = field(row, "vat_rate");
+        if (vat) { vat.value = companyVat; }
+      }
+    });
+  })();
+</script>
+{% endblock %}

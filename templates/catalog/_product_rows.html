@@ -1,0 +1,49 @@
+<div class="border-b border-slate-200 px-3 py-2 text-xs text-slate-500">
+  <span class="tabular-nums">{{ page_obj.paginator.count }}</span> product{{ page_obj.paginator.count|pluralize }}
+</div>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>SKU</th>
+        <th>Product</th>
+        <th>Category</th>
+        <th class="num">Price</th>
+        {% if show_cost %}<th class="num">Cost</th><th class="num">Margin</th>{% endif %}
+        <th>Stock</th>
+        <th>Warranty</th>
+        <th>Status</th>
+        <th class="text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in products %}
+      <tr>
+        <td class="mono whitespace-nowrap">{{ p.sku }}</td>
+        <td>
+          <a href="{% url 'catalog:product-detail' p.pk %}" class="font-medium text-slate-900 hover:underline">{{ p.name }}</a>
+          <p class="text-xs text-slate-500">{{ p.brand }}</p>
+        </td>
+        <td>{{ p.get_category_display }}</td>
+        <td class="num whitespace-nowrap">{{ p.unit_price|bdt }}</td>
+        {% if show_cost %}
+        <td class="num whitespace-nowrap text-slate-600">{{ p.cost_price|bdt }}</td>
+        <td class="num whitespace-nowrap text-slate-600">{{ p.margin_percent }}%</td>
+        {% endif %}
+        <td>{% include "components/_stock_badge.html" %}</td>
+        <td class="text-slate-600">{{ p.warranty_period }}</td>
+        <td>{% if p.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-zinc">Inactive</span>{% endif %}</td>
+        <td>
+          <div class="flex items-center justify-end gap-1">
+            <a href="{% url 'catalog:product-stock' p.pk %}" class="btn btn-ghost btn-sm">Stock</a>
+            {% if show_cost %}<a href="{% url 'catalog:product-update' p.pk %}" class="btn btn-ghost btn-sm">Edit</a>{% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="{% if show_cost %}10{% else %}8{% endif %}" class="empty">No products match these filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "components/_pagination.html" %}

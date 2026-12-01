@@ -1,0 +1,9 @@
+{% if label == "Converted" %}<span class="badge badge-green">{{ label }}</span>
+{% elif label == "Expired" %}<span class="badge badge-amber">{{ label }}</span>
+{% elif status == "draft" %}<span class="badge badge-slate">{{ label|default:"Draft" }}</span>
+{% elif status == "sent" %}<span class="badge badge-sky">{{ label|default:"Sent" }}</span>
+{% elif status == "partially_paid" %}<span class="badge badge-amber">{{ label|default:"Partially Paid" }}</span>
+{% elif status == "paid" %}<span class="badge badge-green">{{ label|default:"Paid" }}</span>
+{% elif status == "overdue" %}<span class="badge badge-red">{{ label|default:"Overdue" }}</span>
+{% elif status == "cancelled" %}<span class="badge badge-zinc line-through">{{ label|default:"Cancelled" }}</span>
+{% else %}<span class="badge badge-slate">{{ label|default:status }}</span>{% endif %}

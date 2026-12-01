@@ -1,0 +1,45 @@
+<div class="border-b border-slate-200 px-3 py-2 text-xs text-slate-500">
+  <span class="tabular-nums">{{ page_obj.paginator.count }}</span> client{{ page_obj.paginator.count|pluralize }}
+</div>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Client</th>
+        <th>Type</th>
+        <th>Phone</th>
+        <th>Location</th>
+        <th>Delivery</th>
+        <th>Status</th>
+        <th class="text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in clients %}
+      <tr>
+        <td>
+          <a href="{% url 'clients:detail' c.pk %}" class="font-medium text-slate-900 hover:underline">{{ c.name }}</a>
+          <p class="text-xs text-slate-500"><span class="mono">{{ c.code }}</span>{% if c.contact_person %}, {{ c.contact_person }}{% endif %}</p>
+        </td>
+        <td>
+          <span class="badge {% if c.is_corporate %}badge-sky{% else %}badge-slate{% endif %}">{{ c.get_customer_type_display }}</span>
+          {% if c.is_corporate and not c.vat_challan_ready %}<span class="badge badge-amber" title="Add a BIN to issue VAT invoices">No BIN</span>{% endif %}
+        </td>
+        <td class="mono whitespace-nowrap">{{ c.phone }}</td>
+        <td>{{ c.location_label|default:"-" }}</td>
+        <td class="whitespace-nowrap">{{ c.get_delivery_zone_display }}</td>
+        <td>{% if c.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-zinc">Inactive</span>{% endif %}</td>
+        <td>
+          <div class="flex items-center justify-end gap-1">
+            <a href="{% url 'invoices:create' %}?client={{ c.pk }}" class="btn btn-ghost btn-sm">Invoice</a>
+            <a href="{% url 'clients:update' c.pk %}" class="btn btn-ghost btn-sm">Edit</a>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="empty">No clients match these filters. <a href="{% url 'clients:create' %}" class="link">Add a client</a>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "components/_pagination.html" %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Delete payment{% endblock %}
+{% block page_title %}Delete payment{% endblock %}
+
+{% block content %}
+<form method="post" class="card max-w-xl">
+  {% csrf_token %}
+  <div class="card-body space-y-4">
+    <dl class="dl">
+      <dt>Invoice</dt><dd><a href="{{ payment.invoice.get_absolute_url }}" class="mono link">{{ payment.invoice.number }}</a>, {{ payment.invoice.bill_name }}</dd>
+      <dt>Amount</dt><dd class="font-medium tabular-nums">{{ payment.amount|bdt }}</dd>
+      <dt>Method</dt><dd>{{ payment.get_method_display }}</dd>
+      <dt>Date</dt><dd>{{ payment.payment_date|date:"d/m/Y" }}</dd>
+      <dt>TrxID</dt><dd class="mono">{{ payment.transaction_id|default:"-" }}</dd>
+    </dl>
+    <div class="alert alert-warning"><p>The invoice balance and status are recalculated after the payment is removed. This cannot be undone.</p></div>
+  </div>
+  <div class="card-footer">
+    <a href="{{ payment.invoice.get_absolute_url }}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-danger">Delete payment</button>
+  </div>
+</form>
+{% endblock %}

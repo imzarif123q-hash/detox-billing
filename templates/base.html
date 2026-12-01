@@ -1,0 +1,81 @@
+{% load static django_htmx %}<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}{{ page_title|default:"Dashboard" }}{% endblock %} | {{ company.name }}</title>
+  {% if company.logo %}<link rel="icon" href="{{ company.logo.url }}">{% else %}<link rel="icon" href="data:,">{% endif %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <style>
+    :root {
+      --accent: {{ brand.accent }};
+      --accent-rgb: {{ brand.accent_rgb }};
+      --accent-hover: {{ brand.accent_hover }};
+      --accent-soft: {{ brand.accent_soft }};
+      --accent-fg: {{ brand.accent_fg }};
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="min-h-full" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {% block shell %}
+  <div x-data="{ sidebar: false }" @keydown.escape.window="sidebar = false">
+    {% if user.is_authenticated %}
+      {% include "components/_sidebar.html" %}
+      <div x-show="sidebar" x-cloak x-transition.opacity @click="sidebar = false" class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden print:hidden" aria-hidden="true"></div>
+      <div class="sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden print:hidden">
+        <button type="button" class="btn btn-ghost btn-sm px-1.5" @click="sidebar = true" aria-label="Open navigation">
+          {% include "components/_icon.html" with name="menu" class="h-5 w-5" %}
+        </button>
+        <span class="truncate text-sm font-semibold text-slate-900">{{ company.name }}</span>
+      </div>
+    {% endif %}
+    <div class="{% if user.is_authenticated %}lg:pl-56 print:pl-0{% endif %}">
+      <main id="main" class="mx-auto w-full max-w-[88rem] px-4 py-5 sm:px-6 lg:px-8">
+        {% include "components/_messages.html" %}
+        {% block header %}
+        <header class="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div class="min-w-0">
+            <h1 class="page-title">{% block page_title %}{{ page_title|default:"" }}{% endblock %}</h1>
+            {% block page_subtitle %}{% endblock %}
+          </div>
+          <div class="flex flex-wrap items-center gap-2 print:hidden">{% block page_actions %}{% endblock %}</div>
+        </header>
+        {% endblock %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% endblock %}
+
+  <div id="modal-root" class="print:hidden"></div>
+  <div id="toast-root" class="fixed bottom-4 right-4 z-[60] flex max-w-sm flex-col gap-2 print:hidden" aria-live="polite"></div>
+
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+  {% django_htmx_script %}
+  <script>
+    function showToast(message, kind) {
+      var root = document.getElementById("toast-root");
+      if (!root) { return; }
+      var node = document.createElement("div");
+      node.className = "alert alert-" + kind + " shadow-md";
+      node.setAttribute("role", "alert");
+      node.textContent = message;
+      root.appendChild(node);
+      setTimeout(function () { node.remove(); }, 7000);
+    }
+    document.addEventListener("htmx:responseError", function (event) {
+      showToast("The request failed (" + event.detail.xhr.status + "). Reload the page and try again.", "error");
+    });
+    document.addEventListener("htmx:sendError", function () {
+      showToast("Network error. Check your connection and try again.", "error");
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

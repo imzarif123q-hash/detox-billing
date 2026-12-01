@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}<p class="mt-0.5 text-xs text-slate-500">{{ today|date:"l, d/m/Y" }}</p>{% endblock %}
+{% block page_actions %}
+  <a href="{% url 'invoices:quotation-create' %}" class="btn btn-secondary">
+    {% include "components/_icon.html" with name="plus" class="h-4 w-4" %}New quotation
+  </a>
+  <a href="{% url 'invoices:create' %}" class="btn btn-primary">
+    {% include "components/_icon.html" with name="plus" class="h-4 w-4" %}New invoice
+  </a>
+{% endblock %}
+
+{% block content %}
+<section aria-label="Key figures" class="grid gap-3 sm:grid-cols-2 {% if show_finance %}xl:grid-cols-4{% else %}xl:grid-cols-2{% endif %}">
+  {% if show_finance %}
+    <a href="{% url 'reports:sales' %}" class="kpi">
+      <p class="kpi-label">Total revenue</p>
+      <p class="kpi-value">{{ kpis.total_revenue|bdt:0 }}</p>
+      <p class="kpi-meta">
+        This month <span class="font-medium tabular-nums text-slate-700">{{ kpis.revenue_month|bdt:0 }}</span>
+        {% if kpis.revenue_change_pct is not None %}
+          <span class="ml-1 font-medium tabular-nums {% if kpis.revenue_change_pct >= 0 %}text-emerald-700{% else %}text-red-700{% endif %}" title="Compared with the same days of last month">{% if kpis.revenue_change_pct >= 0 %}+{% endif %}{{ kpis.revenue_change_pct }}%</span>
+        {% endif %}
+      </p>
+    </a>
+    <a href="{% url 'invoices:list' %}?status=unpaid" class="kpi">
+      <p class="kpi-label">Unpaid / COD pending</p>
+      <p class="kpi-value">{{ kpis.unpaid.balance|bdt:0 }}</p>
+      <p class="kpi-meta">
+        {{ kpis.unpaid.count }} open invoice{{ kpis.unpaid.count|pluralize }}. Includes COD
+        <span class="font-medium tabular-nums text-slate-700">{{ kpis.cod_pending.balance|bdt:0 }}</span>
+        on {{ kpis.cod_pending.count }}
+      </p>
+    </a>
+    <a href="{% url 'invoices:list' %}?status=overdue" class="kpi">
+      <p class="kpi-label">Overdue</p>
+      <p class="kpi-value {% if kpis.overdue.count %}text-red-700{% endif %}">{{ kpis.overdue.balance|bdt:0 }}</p>
+      <p class="kpi-meta">{{ kpis.overdue.count }} invoice{{ kpis.overdue.count|pluralize }} past the due date</p>
+    </a>
+    <a href="{% url 'payments:list' %}?from={{ month_start|date:'Y-m-d' }}" class="kpi">
+      <p class="kpi-label">Paid this month</p>
+      <p class="kpi-value">{{ kpis.paid_month|bdt:0 }}</p>
+      <p class="kpi-meta">{{ kpis.paid_month_count }} payment{{ kpis.paid_month_count|pluralize }} since {{ month_start|date:"d/m/Y" }}</p>
+    </a>
+  {% else %}
+    <a href="{% url 'invoices:list' %}?status=draft" class="kpi">
+      <p class="kpi-label">Draft invoices</p>
+      <p class="kpi-value">{{ draft_count }}</p>
+      <p class="kpi-meta">Waiting to be issued</p>
+    </a>
+    <a href="{% url 'invoices:list' %}?status=cod_pending" class="kpi">
+      <p class="kpi-label">COD to collect</p>
+      <p class="kpi-value">{{ cod_pending.balance|bdt:0 }}</p>
+      <p class="kpi-meta">{{ cod_pending.count }} invoice{{ cod_pending.count|pluralize }} awaiting delivery payment</p>
+    </a>
+  {% endif %}
+</section>
+
+{% if show_finance %}
+<div class="mt-4 grid gap-4 xl:grid-cols-3">
+  <section class="card xl:col-span-2">
+    <div class="card-header">
+      <h2 class="card-title">Billed vs collected</h2>
+      <span class="text-xs text-slate-500">Last 12 months</span>
+    </div>
+    <div class="card-body">
+      <div class="relative h-64">
+        <canvas id="revenue-chart" role="img" aria-label="Monthly billed and collected amounts for the last 12 months"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Overdue invoices</h2>
+      <a href="{% url 'invoices:list' %}?status=overdue" class="link text-xs">View all</a>
+    </div>
+    <ul class="divide-y divide-slate-100">
+      {% for inv in overdue_list %}
+      <li class="flex items-start justify-between gap-3 px-4 py-2.5">
+        <div class="min-w-0">
+          <a href="{{ inv.get_absolute_url }}" class="mono link">{{ inv.number }}</a>
+          <p class="truncate text-slate-600">{{ inv.bill_name|default:inv.client.name }}</p>
+        </div>
+        <div class="shrink-0 text-right">
+          <p class="font-medium tabular-nums text-slate-900">{{ inv.balance_due|bdt }}</p>
+          <p class="text-xs text-red-700">{{ inv.days_overdue }} day{{ inv.days_overdue|pluralize }} late</p>
+        </div>
+      </li>
+      {% empty %}
+      <li class="empty">No overdue invoices.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<section class="card mt-4" aria-label="Inventory">
+  <div class="card-header">
+    <h2 class="card-title">Inventory</h2>
+    <a href="{% url 'catalog:product-list' %}" class="link text-xs">Open catalog</a>
+  </div>
+  <dl class="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 xl:grid-cols-6">
+    <div><dt class="kpi-label">Active products</dt><dd class="mt-1 text-base font-semibold tabular-nums text-slate-900">{{ inventory.product_count }}</dd></div>
+    <div><dt class="kpi-label">Units in stock</dt><dd class="mt-1 text-base font-semibold tabular-nums text-slate-900">{{ inventory.units }}</dd></div>
+    <div><dt class="kpi-label">Stock at cost</dt><dd class="mt-1 text-base font-semibold tabular-nums text-slate-900">{{ inventory.cost_value|bdt:0 }}</dd></div>
+    <div><dt class="kpi-label">Stock at retail</dt><dd class="mt-1 text-base font-semibold tabular-nums text-slate-900">{{ inventory.retail_value|bdt:0 }}</dd></div>
+    <div>
+      <dt class="kpi-label">Low stock</dt>
+      <dd class="mt-1 text-base font-semibold tabular-nums {% if inventory.low_count %}text-amber-700{% else %}text-slate-900{% endif %}">
+        <a href="{% url 'catalog:product-list' %}?stock=low" class="hover:underline">{{ inventory.low_count }}</a>
+      </dd>
+    </div>
+    <div>
+      <dt class="kpi-label">Out of stock</dt>
+      <dd class="mt-1 text-base font-semibold tabular-nums {% if inventory.out_count %}text-red-700{% else %}text-slate-900{% endif %}">
+        <a href="{% url 'catalog:product-list' %}?stock=out" class="hover:underline">{{ inventory.out_count }}</a>
+      </dd>
+    </div>
+  </dl>
+</section>
+{% endif %}
+
+<div class="mt-4 grid gap-4 xl:grid-cols-3">
+  <section class="card xl:col-span-2">
+    <div class="card-header">
+      <h2 class="card-title">Recent invoices</h2>
+      <a href="{% url 'invoices:list' %}" class="link text-xs">All invoices</a>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Invoice</th>
+            <th>Client</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th class="num">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in recent_invoices %}
+          <tr>
+            <td><a href="{{ inv.get_absolute_url }}" class="mono link">{{ inv.number }}</a></td>
+            <td class="max-w-[14rem] truncate">{{ inv.bill_name|default:inv.client.name }}</td>
+            <td class="whitespace-nowrap text-slate-600">{{ inv.issue_date|date:"d/m/Y" }}</td>
+            <td>{% include "components/_status_badge.html" with status=inv.status label=inv.display_status %}</td>
+            <td class="num whitespace-nowrap">{{ inv.grand_total|bdt }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="empty">No invoices yet. <a href="{% url 'invoices:create' %}" class="link">Create the first invoice</a>.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">COD to collect</h2>
+      <a href="{% url 'invoices:list' %}?status=cod_pending" class="link text-xs">View all</a>
+    </div>
+    <ul class="divide-y divide-slate-100">
+      {% for inv in cod_list %}
+      <li class="flex items-start justify-between gap-3 px-4 py-2.5">
+        <div class="min-w-0">
+          <a href="{{ inv.get_absolute_url }}" class="mono link">{{ inv.number }}</a>
+          <p class="truncate text-slate-600">{{ inv.bill_name|default:inv.client.name }}</p>
+          <p class="mono text-slate-500">{{ inv.bill_phone }}</p>
+        </div>
+        <div class="shrink-0 text-right">
+          <p class="font-medium tabular-nums text-slate-900">{{ inv.balance_due|bdt }}</p>
+          {% if inv.courier_tracking_id %}<p class="mono text-slate-500">{{ inv.courier_tracking_id }}</p>{% else %}<p class="text-xs text-slate-400">No consignment ID</p>{% endif %}
+        </div>
+      </li>
+      {% empty %}
+      <li class="empty">No COD payments pending.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Top sellers</h2>
+      <span class="text-xs text-slate-500">Last 90 days, excl. VAT</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th class="num">Units</th>
+            <th class="num">Revenue</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in top_products %}
+          <tr>
+            <td>
+              <a href="{% url 'catalog:product-detail' p.product_id %}" class="font-medium text-slate-900 hover:underline">{{ p.product__name }}</a>
+              <p class="mono text-slate-500">{{ p.product__sku }}</p>
+            </td>
+            <td class="num">{{ p.units }}</td>
+            <td class="num whitespace-nowrap">{{ p.revenue|bdt }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" class="empty">No sales in the last 90 days.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Low and out of stock</h2>
+      <a href="{% url 'catalog:product-list' %}?stock=low" class="link text-xs">View all</a>
+    </div>
+    <ul class="divide-y divide-slate-100">
+      {% for p in low_stock %}
+      <li class="flex items-center justify-between gap-3 px-4 py-2.5">
+        <div class="min-w-0">
+          <a href="{% url 'catalog:product-detail' p.pk %}" class="block truncate font-medium text-slate-900 hover:underline">{{ p.name }}</a>
+          <p class="mono text-slate-500">{{ p.sku }}</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          {% if p.stock_quantity <= 0 %}
+            <span class="badge badge-red">Out of stock</span>
+          {% else %}
+            <span class="badge badge-amber">{{ p.stock_quantity }} left</span>
+          {% endif %}
+          <a href="{% url 'catalog:product-stock' p.pk %}" class="btn btn-secondary btn-sm">Adjust</a>
+        </div>
+      </li>
+      {% empty %}
+      <li class="empty">All tracked products are above their low-stock threshold.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+{% if show_finance %}
+<p class="mt-4 text-xs text-slate-500">
+  Revenue is the total of issued invoices, with VAT and courier charges included and AIT deducted. Paid this month counts payments received in the current month.
+</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if show_finance %}
+{{ chart|json_script:"chart-data" }}
+<script src="{% static 'vendor/chart.umd.js' %}"></script>
+<script>
+  (function () {
+    var canvas = document.getElementById("revenue-chart");
+    var source = document.getElementById("chart-data");
+    if (!canvas || !source || !window.Chart) { return; }
+    var data = JSON.parse(source.textContent);
+    var accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#059669";
+
+    function full(value) {
+      return "\u09F3" + Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function short(value) {
+      if (value >= 10000000) { return (value / 10000000).toFixed(value % 10000000 === 0 ? 0 : 1) + " Cr"; }
+      if (value >= 100000) { return (value / 100000).toFixed(value % 100000 === 0 ? 0 : 1) + " L"; }
+      return Number(value).toLocaleString("en-IN");
+    }
+
+    Chart.defaults.font.family = "Inter, 'Hind Siliguri', system-ui, sans-serif";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = "#64748b";
+
+    new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: data.labels,
+        datasets: [
+          { label: "Billed", data: data.billed, backgroundColor: accent, borderRadius: 2, maxBarThickness: 18 },
+          { label: "Collected", data: data.collected, backgroundColor: "#cbd5e1", borderRadius: 2, maxBarThickness: 18 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { position: "top", align: "end", labels: { boxWidth: 10, boxHeight: 10 } },
+          tooltip: {
+            callbacks: {
+              label: function (context) { return context.dataset.label + ": " + full(context.parsed.y); }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: {
+            beginAtZero: true,
+            grid: { color: "#e2e8f0" },
+            border: { display: false },
+            ticks: { callback: function (value) { return short(value); } }
+          }
+        }
+      }
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

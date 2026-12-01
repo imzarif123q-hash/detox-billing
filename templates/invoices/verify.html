@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Verify {{ document.number }}{% endblock %}
+{% block shell %}
+<div class="flex min-h-screen items-center justify-center px-4 py-10">
+  <div class="w-full max-w-md">
+    <div class="mb-5 flex items-center gap-2.5">
+      {% if company.logo %}
+        <img src="{{ company.logo.url }}" alt="" class="h-9 w-9 rounded object-contain">
+      {% else %}
+        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-base font-bold text-accent-fg">{{ company.name|slice:":1"|upper }}</span>
+      {% endif %}
+      <div>
+        <p class="text-sm font-semibold leading-tight text-slate-900">{{ company.name }}</p>
+        <p class="text-xs text-slate-500">Document verification</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body space-y-4">
+        {% if is_valid_document %}
+          <div class="alert alert-success"><p>This {{ document.doc_label|lower }} was issued by {{ company.name }}.</p></div>
+        {% else %}
+          <div class="alert alert-error"><p>This {{ document.doc_label|lower }} is not valid. It is a draft or has been cancelled.</p></div>
+        {% endif %}
+        <dl class="dl">
+          <dt>Document</dt><dd>{{ document.doc_label }}</dd>
+          <dt>Number</dt><dd class="font-mono text-xs">{{ document.number }}</dd>
+          <dt>Date</dt><dd>{{ document.issue_date|date:"d/m/Y" }}</dd>
+          <dt>Total</dt><dd class="font-medium tabular-nums">{{ document.grand_total|bdt }}</dd>
+          <dt>Status</dt><dd>{% include "components/_status_badge.html" with status=document.status label=document.display_status %}</dd>
+        </dl>
+      </div>
+      <div class="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
+        Questions about this document: WhatsApp {{ company.whatsapp }}.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Payments{% endblock %}
+{% block page_title %}Payments{% endblock %}
+{% block page_subtitle %}<p class="mt-0.5 text-xs text-slate-500">Payments are recorded from an invoice. Open an invoice and choose Record payment.</p>{% endblock %}
+{% block page_actions %}<a href="{% url 'invoices:list' %}?status=unpaid" class="btn btn-secondary">Unpaid invoices</a>{% endblock %}
+
+{% block content %}
+<form method="get" action="{% url 'payments:list' %}" class="mb-3 flex flex-wrap items-end gap-2"
+      hx-get="{% url 'payments:list' %}" hx-target="#results" hx-push-url="true" hx-sync="this:replace"
+      hx-trigger="input delay:300ms, change, submit">
+  {% if filters.client %}<input type="hidden" name="client" value="{{ filters.client }}">{% endif %}
+  <div class="w-full sm:w-64">
+    <label class="label" for="f-q">Search</label>
+    <input id="f-q" type="search" name="q" value="{{ filters.q }}" class="input" placeholder="Invoice, client, TrxID or sender" autocomplete="off">
+  </div>
+  <div>
+    <label class="label" for="f-method">Method</label>
+    <select id="f-method" name="method" class="input select">
+      <option value="">All methods</option>
+      {% for value, label in methods %}<option value="{{ value }}"{% if filters.method == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-from">From</label>
+    <input id="f-from" type="date" name="from" value="{{ filters.from }}" class="input">
+  </div>
+  <div>
+    <label class="label" for="f-to">To</label>
+    <input id="f-to" type="date" name="to" value="{{ filters.to }}" class="input">
+  </div>
+  <a href="{% url 'payments:list' %}" class="btn btn-ghost">Clear</a>
+</form>
+
+<div class="card" id="results">
+  {% include "payments/_payment_rows.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<div class="mx-auto mt-10 max-w-md">
+  <div class="card card-body">
+    <p class="font-mono text-xs text-slate-500">403</p>
+    <h1 class="mt-1 text-lg font-semibold text-slate-900">Access denied</h1>
+    <p class="mt-2 text-slate-600">
+      {% if user.is_authenticated %}
+        Your account role ({{ user.get_role_display }}) does not include this page. Ask an administrator if you need access.
+      {% else %}
+        You need to sign in to open this page.
+      {% endif %}
+    </p>
+    <div class="mt-4 flex gap-2">
+      {% if user.is_authenticated %}
+        <a href="{% url 'dashboard' %}" class="btn btn-primary">Back to dashboard</a>
+      {% else %}
+        <a href="{% url 'accounts:login' %}" class="btn btn-primary">Sign in</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

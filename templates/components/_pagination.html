@@ -1,0 +1,21 @@
+{% if page_obj.has_other_pages %}
+<nav class="flex items-center justify-between gap-3 border-t border-slate-200 px-3 py-2.5 text-xs text-slate-600 print:hidden" aria-label="Pagination">
+  <p>
+    Showing <span class="tabular-nums">{{ page_obj.start_index }}-{{ page_obj.end_index }}</span>
+    of <span class="tabular-nums">{{ page_obj.paginator.count }}</span>
+  </p>
+  <div class="flex items-center gap-2">
+    {% if page_obj.has_previous %}
+      <a class="btn btn-secondary btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+    {% else %}
+      <button type="button" class="btn btn-secondary btn-sm" disabled>Previous</button>
+    {% endif %}
+    <span class="tabular-nums">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a class="btn btn-secondary btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+    {% else %}
+      <button type="button" class="btn btn-secondary btn-sm" disabled>Next</button>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

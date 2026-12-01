@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }}{% endblock %}
+{% block page_title %}{{ client.name }}{% endblock %}
+{% block page_subtitle %}
+<p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+  <span class="mono">{{ client.code }}</span>
+  <span class="badge {% if client.is_corporate %}badge-sky{% else %}badge-slate{% endif %}">{{ client.get_customer_type_display }}</span>
+  {% if client.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-zinc">Inactive</span>{% endif %}
+</p>
+{% endblock %}
+{% block page_actions %}
+  {% if client.is_active %}
+    <a href="{% url 'invoices:quotation-create' %}?client={{ client.pk }}" class="btn btn-secondary">New quotation</a>
+    <a href="{% url 'invoices:create' %}?client={{ client.pk }}" class="btn btn-primary">
+      {% include "components/_icon.html" with name="plus" class="h-4 w-4" %}New invoice
+    </a>
+  {% endif %}
+  {% if user.can_manage_finance %}<a href="{% url 'clients:ledger' client.pk %}" class="btn btn-secondary">Ledger</a>{% endif %}
+  <a href="{% url 'clients:update' client.pk %}" class="btn btn-secondary">Edit</a>
+  {% if user.can_manage_finance %}
+  <form method="post" action="{% url 'clients:toggle' client.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-secondary">{% if client.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+  </form>
+  {% endif %}
+  {% if user.can_manage_users %}<a href="{% url 'clients:delete' client.pk %}" class="btn btn-secondary text-red-700">Delete</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+{% if summary.over_limit %}
+<div class="alert alert-warning mb-4">
+  <p>{{ client.name }} is over the credit limit of {{ summary.credit_limit|bdt }} by {{ summary.credit_available|bdt }}. Collect payment before issuing more credit invoices.</p>
+</div>
+{% endif %}
+{% if client.is_corporate and not client.vat_challan_ready %}
+<div class="alert alert-warning mb-4">
+  <p>This corporate client has no BIN. VAT invoices cannot be issued until it is added. <a href="{% url 'clients:update' client.pk %}" class="link">Add BIN</a></p>
+</div>
+{% endif %}
+
+<section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Account summary">
+  <div class="kpi">
+    <p class="kpi-label">Outstanding</p>
+    <p class="kpi-value {% if summary.outstanding > 0 %}text-slate-900{% endif %}">{{ summary.outstanding|bdt }}</p>
+    <p class="kpi-meta">Opening balance {{ summary.opening_balance|bdt }}</p>
+  </div>
+  <div class="kpi">
+    <p class="kpi-label">Overdue</p>
+    <p class="kpi-value {% if summary.overdue > 0 %}text-red-700{% endif %}">{{ summary.overdue|bdt }}</p>
+    <p class="kpi-meta">Past the due date</p>
+  </div>
+  <div class="kpi">
+    <p class="kpi-label">Billed</p>
+    <p class="kpi-value">{{ summary.billed|bdt }}</p>
+    <p class="kpi-meta">{{ summary.invoice_count }} issued invoice{{ summary.invoice_count|pluralize }}</p>
+  </div>
+  <div class="kpi">
+    <p class="kpi-label">Paid</p>
+    <p class="kpi-value">{{ summary.paid|bdt }}</p>
+    <p class="kpi-meta">
+      {% if summary.credit_limit is not None %}Credit limit {{ summary.credit_limit|bdt }}, available {{ summary.credit_available|bdt }}{% else %}No credit limit set{% endif %}
+    </p>
+  </div>
+</section>
+
+<div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+  <section class="card self-start">
+    <div class="card-header">
+      <h2 class="card-title">Recent documents</h2>
+      <a href="{% url 'invoices:list' %}?client={{ client.pk }}" class="link text-xs">All invoices</a>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Number</th>
+            <th>Type</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th class="num">Total</th>
+            <th class="num">Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in recent_documents %}
+          <tr>
+            <td><a href="{{ d.get_absolute_url }}" class="mono link">{{ d.number }}</a></td>
+            <td>{{ d.doc_label }}</td>
+            <td class="whitespace-nowrap text-slate-600">{{ d.issue_date|date:"d/m/Y" }}</td>
+            <td>{% include "components/_status_badge.html" with status=d.status label=d.display_status %}</td>
+            <td class="num whitespace-nowrap">{{ d.grand_total|bdt }}</td>
+            <td class="num whitespace-nowrap">{% if d.is_invoice and d.status != "cancelled" and d.status != "draft" %}{{ d.balance_due|bdt }}{% else %}-{% endif %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="empty">No documents for this client yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <aside class="space-y-4">
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Contact and delivery</h2></div>
+      <dl class="dl p-4">
+        {% if client.contact_person %}<dt>Contact</dt><dd>{{ client.contact_person }}</dd>{% endif %}
+        <dt>Phone</dt><dd class="mono">{{ client.phone }}</dd>
+        {% if client.alt_phone %}<dt>Alt. phone</dt><dd class="mono">{{ client.alt_phone }}</dd>{% endif %}
+        <dt>Email</dt><dd>{{ client.email|default:"-" }}</dd>
+        <dt>Address</dt><dd class="whitespace-pre-line">{{ client.address }}</dd>
+        <dt>Area</dt><dd>{{ client.location_label|default:"-" }}</dd>
+        <dt>Delivery zone</dt><dd>{{ client.get_delivery_zone_display }}</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Tax and terms</h2></div>
+      <dl class="dl p-4">
+        <dt>BIN</dt><dd class="mono">{{ client.bin_number|default:"-" }}</dd>
+        <dt>TIN</dt><dd class="mono">{{ client.tin_number|default:"-" }}</dd>
+        <dt>Payment terms</dt><dd>{% if client.default_due_days is not None %}{{ client.default_due_days }} days{% else %}Company default{% endif %}</dd>
+        <dt>Credit limit</dt><dd>{% if client.credit_limit is not None %}{{ client.credit_limit|bdt }}{% else %}No limit{% endif %}</dd>
+        <dt>Added</dt><dd>{{ client.created_at|date:"d/m/Y" }}</dd>
+      </dl>
+      {% if client.notes %}<div class="border-t border-slate-200 p-4 text-sm text-slate-700 whitespace-pre-line">{{ client.notes }}</div>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

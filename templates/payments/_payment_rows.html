@@ -1,0 +1,54 @@
+<dl class="flex flex-wrap items-start gap-x-8 gap-y-3 border-b border-slate-200 p-3">
+  <div>
+    <dt class="kpi-label">Received</dt>
+    <dd class="mt-0.5 text-base font-semibold tabular-nums text-slate-900">{{ summary.total|bdt }}</dd>
+    <dd class="text-xs text-slate-500">{{ summary.count }} payment{{ summary.count|pluralize }}</dd>
+  </div>
+  {% for row in by_method %}
+  <div>
+    <dt class="kpi-label">{{ row.label }}</dt>
+    <dd class="mt-0.5 text-sm font-medium tabular-nums text-slate-800">{{ row.total|bdt }}</dd>
+    <dd class="text-xs text-slate-500">{{ row.count }} payment{{ row.count|pluralize }}</dd>
+  </div>
+  {% endfor %}
+</dl>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Invoice</th>
+        <th>Client</th>
+        <th>Method</th>
+        <th>TrxID / reference</th>
+        <th>Paid from</th>
+        <th class="num">Amount</th>
+        <th>Recorded by</th>
+        <th class="text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in payments %}
+      <tr>
+        <td class="whitespace-nowrap text-slate-600">{{ p.payment_date|date:"d/m/Y" }}</td>
+        <td><a href="{{ p.invoice.get_absolute_url }}" class="mono link">{{ p.invoice.number }}</a></td>
+        <td class="max-w-[14rem] truncate">{{ p.invoice.bill_name|default:p.invoice.client.name }}</td>
+        <td>{{ p.get_method_display }}</td>
+        <td class="mono">{{ p.transaction_id|default:"-" }}</td>
+        <td class="mono">{{ p.paid_from|default:"-" }}</td>
+        <td class="num whitespace-nowrap font-medium">{{ p.amount|bdt }}</td>
+        <td class="text-slate-600">{{ p.recorded_by.display_name|default:"-" }}</td>
+        <td>
+          <div class="flex items-center justify-end gap-1">
+            <button type="button" class="btn btn-ghost btn-sm" hx-get="{% url 'payments:update' p.pk %}" hx-target="#modal-root">Edit</button>
+            <a href="{% url 'payments:delete' p.pk %}" class="btn btn-ghost btn-sm text-red-700">Delete</a>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="empty">No payments match these filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "components/_pagination.html" %}

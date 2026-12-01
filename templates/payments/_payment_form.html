@@ -1,0 +1,20 @@
+<div id="payment-modal" class="modal-backdrop" x-data="{ open: true }" x-show="open" @keydown.escape.window="open = false" @click.self="open = false" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title">
+  <div class="modal-panel">
+    <div class="card-header">
+      <h2 id="payment-modal-title" class="card-title">{{ page_title }}</h2>
+      <button type="button" class="btn btn-ghost btn-sm px-1.5" @click="open = false" aria-label="Close">
+        {% include "components/_icon.html" with name="close" class="h-4 w-4" %}
+      </button>
+    </div>
+    <form method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#payment-modal" hx-swap="outerHTML">
+      {% csrf_token %}
+      <div class="card-body space-y-4">
+        {% include "payments/_payment_fields.html" %}
+      </div>
+      <div class="card-footer">
+        <button type="button" class="btn btn-secondary" @click="open = false">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save payment</button>
+      </div>
+    </form>
+  </div>
+</div>

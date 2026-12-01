@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Page not found{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<div class="mx-auto mt-10 max-w-md">
+  <div class="card card-body">
+    <p class="font-mono text-xs text-slate-500">404</p>
+    <h1 class="mt-1 text-lg font-semibold text-slate-900">Page not found</h1>
+    <p class="mt-2 text-slate-600">The page or record you asked for does not exist, or it has been removed.</p>
+    <div class="mt-4 flex gap-2">
+      {% if user.is_authenticated %}
+        <a href="{% url 'dashboard' %}" class="btn btn-primary">Back to dashboard</a>
+      {% else %}
+        <a href="{% url 'accounts:login' %}" class="btn btn-primary">Sign in</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

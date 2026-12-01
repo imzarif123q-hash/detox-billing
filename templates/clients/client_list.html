@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Clients{% endblock %}
+{% block page_title %}Clients{% endblock %}
+{% block page_actions %}
+  <a href="{% url 'clients:create' %}?type=corporate" class="btn btn-secondary">New corporate client</a>
+  <a href="{% url 'clients:create' %}" class="btn btn-primary">
+    {% include "components/_icon.html" with name="plus" class="h-4 w-4" %}New client
+  </a>
+{% endblock %}
+
+{% block content %}
+<form method="get" action="{% url 'clients:list' %}" class="mb-3 flex flex-wrap items-end gap-2"
+      hx-get="{% url 'clients:list' %}" hx-target="#results" hx-push-url="true" hx-sync="this:replace"
+      hx-trigger="input delay:300ms, change, submit">
+  <div class="w-full sm:w-64">
+    <label class="label" for="f-q">Search</label>
+    <input id="f-q" type="search" name="q" value="{{ filters.q }}" class="input" placeholder="Name, phone, email, code or BIN" autocomplete="off">
+  </div>
+  <div>
+    <label class="label" for="f-type">Type</label>
+    <select id="f-type" name="type" class="input select">
+      <option value="">All types</option>
+      {% for value, label in customer_types %}<option value="{{ value }}"{% if filters.type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-zone">Delivery</label>
+    <select id="f-zone" name="zone" class="input select">
+      <option value="">All zones</option>
+      {% for value, label in zones %}<option value="{{ value }}"{% if filters.zone == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-district">District</label>
+    <select id="f-district" name="district" class="input select">
+      <option value="">All districts</option>
+      {% for name in districts %}<option value="{{ name }}"{% if filters.district == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-status">Status</label>
+    <select id="f-status" name="status" class="input select">
+      <option value="">All</option>
+      <option value="active"{% if filters.status == "active" %} selected{% endif %}>Active</option>
+      <option value="inactive"{% if filters.status == "inactive" %} selected{% endif %}>Inactive</option>
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-sort">Sort</label>
+    <select id="f-sort" name="sort" class="input select">
+      <option value="name"{% if filters.sort == "name" or not filters.sort %} selected{% endif %}>Name A to Z</option>
+      <option value="-name"{% if filters.sort == "-name" %} selected{% endif %}>Name Z to A</option>
+      <option value="newest"{% if filters.sort == "newest" %} selected{% endif %}>Newest first</option>
+      <option value="oldest"{% if filters.sort == "oldest" %} selected{% endif %}>Oldest first</option>
+    </select>
+  </div>
+  <a href="{% url 'clients:list' %}" class="btn btn-ghost">Clear</a>
+</form>
+
+<div class="card" id="results">
+  {% include "clients/_client_rows.html" %}
+</div>
+{% endblock %}

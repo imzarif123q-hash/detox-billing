@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Company settings{% endblock %}
+{% block page_title %}Company settings{% endblock %}
+{% block page_subtitle %}<p class="mt-0.5 text-xs text-slate-500">Used on invoices, quotations, PDFs and emails.</p>{% endblock %}
+{% block page_actions %}<button type="submit" form="settings-form" class="btn btn-primary">Save settings</button>{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" id="settings-form" class="space-y-4">
+  {% csrf_token %}
+  {% include "components/_form_errors.html" %}
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Business profile</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2">
+      {% include "components/_field.html" with field=form.name %}
+      {% include "components/_field.html" with field=form.legal_name %}
+      {% include "components/_field.html" with field=form.tagline wrapper_class="sm:col-span-2" %}
+      {% include "components/_field.html" with field=form.logo %}
+      <div x-data="{ hex: '{{ form.accent_color.value|default:"#059669" }}' }" @input="if ($event.target.name === 'accent_color') { hex = $event.target.value }">
+        {% include "components/_field.html" with field=form.accent_color %}
+        <div class="mt-2 flex items-center gap-2 text-xs text-slate-500">
+          <span class="inline-block h-4 w-4 rounded border border-slate-300" :style="{ backgroundColor: hex }"></span>
+          <span class="mono" x-text="hex"></span>
+          <span>Applies to buttons, links and highlights after saving.</span>
+        </div>
+      </div>
+      {% include "components/_field.html" with field=form.address wrapper_class="sm:col-span-2" %}
+      {% include "components/_field.html" with field=form.city %}
+      {% include "components/_field.html" with field=form.phone %}
+      {% include "components/_field.html" with field=form.whatsapp %}
+      {% include "components/_field.html" with field=form.email %}
+      {% include "components/_field.html" with field=form.website %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Tax registration and numbering</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {% include "components/_field.html" with field=form.bin_number %}
+      {% include "components/_field.html" with field=form.tin_number %}
+      {% include "components/_field.html" with field=form.default_vat_rate %}
+      {% include "components/_field.html" with field=form.default_ait_rate %}
+      {% include "components/_field.html" with field=form.invoice_prefix %}
+      {% include "components/_field.html" with field=form.quote_prefix %}
+      {% include "components/_field.html" with field=form.default_due_days %}
+      {% include "components/_field.html" with field=form.quote_validity_days %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Courier charges</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {% include "components/_field.html" with field=form.courier_name wrapper_class="sm:col-span-2 lg:col-span-4" %}
+      {% include "components/_field.html" with field=form.courier_inside_dhaka_standard %}
+      {% include "components/_field.html" with field=form.courier_inside_dhaka_express %}
+      {% include "components/_field.html" with field=form.courier_outside_dhaka_standard %}
+      {% include "components/_field.html" with field=form.courier_outside_dhaka_express %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Payment instructions</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {% include "components/_field.html" with field=form.bkash_number %}
+      {% include "components/_field.html" with field=form.nagad_number %}
+      {% include "components/_field.html" with field=form.rocket_number %}
+      {% include "components/_field.html" with field=form.bank_name %}
+      {% include "components/_field.html" with field=form.bank_account_name %}
+      {% include "components/_field.html" with field=form.bank_account_number %}
+      {% include "components/_field.html" with field=form.bank_branch %}
+      {% include "components/_field.html" with field=form.bank_routing %}
+      {% include "components/_field.html" with field=form.payment_instructions wrapper_class="sm:col-span-2 lg:col-span-3" %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Warranty, RMA and signature</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2">
+      {% include "components/_field.html" with field=form.warranty_terms wrapper_class="sm:col-span-2" %}
+      {% include "components/_field.html" with field=form.rma_hours wrapper_class="sm:col-span-2" %}
+      {% include "components/_field.html" with field=form.signatory_name %}
+      {% include "components/_field.html" with field=form.signatory_title %}
+    </div>
+  </section>
+
+  <div class="flex justify-end">
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

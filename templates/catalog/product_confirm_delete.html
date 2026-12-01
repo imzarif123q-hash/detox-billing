@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ product.name }}{% endblock %}
+{% block page_title %}Delete product{% endblock %}
+
+{% block content %}
+<form method="post" class="card max-w-xl">
+  {% csrf_token %}
+  <div class="card-body space-y-3">
+    <p>You are about to delete <strong>{{ product.name }}</strong> (<span class="mono">{{ product.sku }}</span>) and its stock history.</p>
+    <p class="text-slate-600">This cannot be undone. A product that appears on invoices cannot be deleted, so deactivate it instead to hide it from the catalog while keeping the history.</p>
+  </div>
+  <div class="card-footer">
+    <a href="{% url 'catalog:product-detail' product.pk %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-danger">Delete product</button>
+  </div>
+</form>
+{% endblock %}

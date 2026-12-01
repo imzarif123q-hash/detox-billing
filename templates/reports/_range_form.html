@@ -1,0 +1,40 @@
+<div class="mb-3 space-y-2 print:hidden">
+  <div class="flex flex-wrap items-center gap-1" aria-label="Date presets">
+    {% for key, label in presets %}
+    <a href="?range={{ key }}{% if customer_type %}&amp;type={{ customer_type }}{% endif %}{% if group == 'month' %}&amp;group=month{% endif %}" class="pill {% if active_range == key %}pill-active{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  <form method="get" class="flex flex-wrap items-end gap-2">
+    <div>
+      <label class="label" for="f-from">From</label>
+      <input id="f-from" type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="input">
+    </div>
+    <div>
+      <label class="label" for="f-to">To</label>
+      <input id="f-to" type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="input">
+    </div>
+    {% if show_type %}
+    <div>
+      <label class="label" for="f-type">Customer type</label>
+      <select id="f-type" name="type" class="input select">
+        <option value="">All customers</option>
+        {% for value, label in customer_types %}<option value="{{ value }}"{% if customer_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    {% if show_group %}
+    <div>
+      <label class="label" for="f-group">Group by</label>
+      <select id="f-group" name="group" class="input select">
+        <option value="day"{% if group != "month" %} selected{% endif %}>Day</option>
+        <option value="month"{% if group == "month" %} selected{% endif %}>Month</option>
+      </select>
+    </div>
+    {% endif %}
+    <button type="submit" class="btn btn-secondary">Apply</button>
+    <div class="ml-auto flex gap-2">
+      <a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}export=csv" class="btn btn-secondary">{% include "components/_icon.html" with name="download" class="h-4 w-4" %}CSV</a>
+      <a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}export=xlsx" class="btn btn-secondary">{% include "components/_icon.html" with name="download" class="h-4 w-4" %}Excel</a>
+    </div>
+  </form>
+</div>

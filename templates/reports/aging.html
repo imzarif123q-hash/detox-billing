@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Aging receivables{% endblock %}
+{% block page_title %}Aging receivables{% endblock %}
+{% block page_subtitle %}<p class="mt-0.5 text-xs text-slate-500">As of {{ report.as_of|date:"d/m/Y" }}. Open invoices only, grouped by days past the due date.</p>{% endblock %}
+{% block page_actions %}<a href="{% url 'reports:index' %}" class="btn btn-secondary">All reports</a>{% endblock %}
+
+{% block content %}
+<form method="get" class="mb-3 flex flex-wrap items-end gap-2 print:hidden">
+  <div>
+    <label class="label" for="f-type">Customer type</label>
+    <select id="f-type" name="type" class="input select">
+      <option value="">All customers</option>
+      {% for value, label in customer_types %}<option value="{{ value }}"{% if customer_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-client">Client</label>
+    <select id="f-client" name="client" class="input select">
+      <option value="">All clients</option>
+      {% for c in clients %}<option value="{{ c.pk }}"{% if client_id == c.pk %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Apply</button>
+  <div class="ml-auto flex gap-2">
+    <a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}export=csv" class="btn btn-secondary">{% include "components/_icon.html" with name="download" class="h-4 w-4" %}CSV</a>
+    <a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}export=xlsx" class="btn btn-secondary">{% include "components/_icon.html" with name="download" class="h-4 w-4" %}Excel</a>
+  </div>
+</form>
+
+<section class="grid gap-3 sm:grid-cols-3" aria-label="Totals">
+  <div class="kpi"><p class="kpi-label">Total receivable</p><p class="kpi-value">{{ report.grand_total|bdt:0 }}</p><p class="kpi-meta">{{ report.invoice_count }} open invoice{{ report.invoice_count|pluralize }}</p></div>
+  <div class="kpi"><p class="kpi-label">Past due</p><p class="kpi-value {% if report.past_due_total > 0 %}text-red-700{% endif %}">{{ report.past_due_total|bdt:0 }}</p></div>
+  <div class="kpi"><p class="kpi-label">Not yet due</p><p class="kpi-value">{{ report.totals.current|bdt:0 }}</p></div>
+</section>
+
+<section class="card mt-4">
+  <div class="card-header"><h2 class="card-title">By client</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Client</th>
+          <th class="num">Invoices</th>
+          {% for key, label in report.buckets %}<th class="num">{{ label }}</th>{% endfor %}
+          <th class="num">Balance</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in report.clients %}
+        <tr>
+          <td>
+            <a href="{% url 'clients:detail' entry.client.pk %}" class="font-medium text-slate-900 hover:underline">{{ entry.client.name }}</a>
+            <p class="text-xs text-slate-500">{{ entry.client.get_customer_type_display }}</p>
+          </td>
+          <td class="num">{{ entry.count }}</td>
+          {% for cell in entry.cells %}<td class="num whitespace-nowrap">{% if cell %}{{ cell|bdt }}{% else %}<span class="text-slate-300">-</span>{% endif %}</td>{% endfor %}
+          <td class="num whitespace-nowrap font-medium">{{ entry.total|bdt }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="empty">No outstanding invoices.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if report.clients %}
+      <tfoot>
+        <tr class="border-t-2 border-slate-300 bg-slate-50 font-semibold">
+          <td class="px-3 py-2">Total</td>
+          <td class="num px-3 py-2">{{ report.invoice_count }}</td>
+          {% for cell in report.totals_cells %}<td class="num px-3 py-2">{{ cell|bdt }}</td>{% endfor %}
+          <td class="num px-3 py-2">{{ report.grand_total|bdt }}</td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</section>
+
+<section class="card mt-4">
+  <div class="card-header"><h2 class="card-title">Open invoices</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Client</th><th>Invoice</th><th>Issued</th><th>Due</th><th class="num">Days past due</th><th>Bucket</th><th class="num">Balance</th></tr>
+      </thead>
+      <tbody>
+        {% for row in report.rows %}
+        <tr>
+          <td class="max-w-[16rem] truncate">{{ row.client.name }}</td>
+          <td><a href="{{ row.invoice.get_absolute_url }}" class="mono link">{{ row.invoice.number }}</a></td>
+          <td class="whitespace-nowrap text-slate-600">{{ row.invoice.issue_date|date:"d/m/Y" }}</td>
+          <td class="whitespace-nowrap text-slate-600">{{ row.due_date|date:"d/m/Y" }}</td>
+          <td class="num">{{ row.days }}</td>
+          <td>
+            {% if row.bucket == "current" %}<span class="badge badge-slate">Not yet due</span>
+            {% elif row.bucket == "d1_30" or row.bucket == "d31_60" %}<span class="badge badge-amber">{{ row.days }} days</span>
+            {% else %}<span class="badge badge-red">{{ row.days }} days</span>{% endif %}
+          </td>
+          <td class="num whitespace-nowrap font-medium">{{ row.balance|bdt }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="empty">No outstanding invoices.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<p class="mt-4 text-xs text-slate-500">Aging is always calculated as of today. Opening balances carried over from before this system are not included. See each client's ledger for those.</p>
+{% endblock %}

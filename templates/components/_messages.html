@@ -1,0 +1,12 @@
+{% if messages %}
+<div class="mb-4 space-y-2 print:hidden" aria-label="Notifications">
+  {% for message in messages %}
+  <div x-data="{ show: true }" x-show="show" class="alert {% if message.level_tag == 'error' %}alert-error{% elif message.level_tag == 'success' %}alert-success{% elif message.level_tag == 'warning' %}alert-warning{% else %}alert-info{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">
+    <p class="min-w-0 flex-1">{{ message }}</p>
+    <button type="button" class="-mr-1 shrink-0 rounded p-0.5 opacity-60 hover:opacity-100" @click="show = false" aria-label="Dismiss">
+      {% include "components/_icon.html" with name="close" class="h-4 w-4" %}
+    </button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

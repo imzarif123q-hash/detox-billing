@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load audit_tags %}
+{% block title %}Audit log{% endblock %}
+{% block page_title %}Audit log{% endblock %}
+{% block page_subtitle %}<p class="mt-0.5 text-xs text-slate-500">{{ page_obj.paginator.count }} entr{{ page_obj.paginator.count|pluralize:"y,ies" }}</p>{% endblock %}
+
+{% block content %}
+<form method="get" class="mb-3 flex flex-wrap items-end gap-2">
+  <div class="w-full sm:w-56">
+    <label class="label" for="f-q">Search</label>
+    <input id="f-q" type="search" name="q" value="{{ filters.q }}" class="input" placeholder="User, record or message">
+  </div>
+  <div>
+    <label class="label" for="f-action">Action</label>
+    <select id="f-action" name="action" class="input select">
+      <option value="">All actions</option>
+      {% for value, label in actions %}<option value="{{ value }}"{% if filters.action == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-model">Record type</label>
+    <select id="f-model" name="model" class="input select">
+      <option value="">All types</option>
+      {% for label in model_labels %}<option value="{{ label }}"{% if filters.model == label %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-from">From</label>
+    <input id="f-from" type="date" name="from" value="{{ filters.from }}" class="input">
+  </div>
+  <div>
+    <label class="label" for="f-to">To</label>
+    <input id="f-to" type="date" name="to" value="{{ filters.to }}" class="input">
+  </div>
+  <button type="submit" class="btn btn-secondary">Filter</button>
+  {% if filters.q or filters.action or filters.model or filters.from or filters.to %}<a href="{% url 'core:audit-log' %}" class="btn btn-ghost">Clear</a>{% endif %}
+</form>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>User</th>
+          <th>Action</th>
+          <th>Record</th>
+          <th>Details</th>
+          <th>IP address</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr class="align-top">
+          <td class="whitespace-nowrap text-slate-600">{{ entry.created_at|date:"d/m/Y h:i:s A" }}</td>
+          <td>{{ entry.username|default:"System" }}</td>
+          <td>
+            <span class="badge {% if entry.action == 'delete' %}badge-red{% elif entry.action == 'create' %}badge-green{% elif entry.action == 'update' or entry.action == 'status' %}badge-amber{% elif entry.action == 'login' or entry.action == 'logout' %}badge-sky{% else %}badge-slate{% endif %}">{{ entry.get_action_display }}</span>
+          </td>
+          <td>
+            {% if entry.model_label %}<p class="mono text-slate-500">{{ entry.model_label }}{% if entry.object_id %} #{{ entry.object_id }}{% endif %}</p>{% endif %}
+            {% if entry.object_repr %}
+              {% if entry.action != "delete" and entry.model_label == "invoices.Invoice" %}<a href="{% url 'invoices:detail' entry.object_id %}" class="link">{{ entry.object_repr }}</a>
+              {% elif entry.action != "delete" and entry.model_label == "clients.Client" %}<a href="{% url 'clients:detail' entry.object_id %}" class="link">{{ entry.object_repr }}</a>
+              {% elif entry.action != "delete" and entry.model_label == "catalog.Product" %}<a href="{% url 'catalog:product-detail' entry.object_id %}" class="link">{{ entry.object_repr }}</a>
+              {% else %}<p class="text-slate-800">{{ entry.object_repr }}</p>{% endif %}
+            {% endif %}
+          </td>
+          <td class="max-w-md">
+            {% if entry.message %}<p class="text-slate-700">{{ entry.message }}</p>{% endif %}
+            {% with rows=entry.changes|audit_rows %}
+              {% if rows %}
+              <details class="mt-1">
+                <summary class="cursor-pointer text-xs text-slate-500 hover:text-slate-800">{{ rows|length }} field{{ rows|length|pluralize }}</summary>
+                <table class="mt-1 w-full text-xs">
+                  {% for row in rows %}
+                  <tr class="border-t border-slate-100">
+                    <td class="py-1 pr-2 align-top text-slate-500">{{ row.field }}</td>
+                    <td class="py-1 align-top break-all">{% if row.has_old %}<span class="text-slate-400 line-through">{{ row.old }}</span> <span class="text-slate-400">to</span> {% endif %}<span class="text-slate-800">{{ row.new }}</span></td>
+                  </tr>
+                  {% endfor %}
+                </table>
+              </details>
+              {% endif %}
+            {% endwith %}
+          </td>
+          <td class="mono text-slate-500">{{ entry.ip_address|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="empty">No audit entries match these filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "components/_pagination.html" %}
+</div>
+{% endblock %}

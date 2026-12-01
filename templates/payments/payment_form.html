@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_actions %}<a href="{{ invoice.get_absolute_url }}" class="btn btn-secondary">Back to invoice</a>{% endblock %}
+
+{% block content %}
+<form method="post" action="{{ request.path }}" class="card max-w-2xl">
+  {% csrf_token %}
+  <div class="card-body space-y-4">
+    {% include "payments/_payment_fields.html" %}
+  </div>
+  <div class="card-footer">
+    <a href="{{ invoice.get_absolute_url }}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary">Save payment</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}{{ document.number }}{% endblock %}
+
+{% block header %}
+<header class="mb-5 print:hidden">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+      <p class="text-xs text-slate-500">
+        <a href="{% if document.is_quotation %}{% url 'invoices:quotation-list' %}{% else %}{% url 'invoices:list' %}{% endif %}" class="hover:underline">{% if document.is_quotation %}Quotations{% else %}Invoices{% endif %}</a>
+      </p>
+      <div class="mt-0.5 flex flex-wrap items-center gap-2">
+        <h1 class="page-title font-mono">{{ document.number }}</h1>
+        {% include "components/_status_badge.html" with status=document.status label=document.display_status %}
+        {% if document.is_cod %}<span class="badge badge-slate">COD</span>{% endif %}
+      </div>
+      <p class="mt-0.5 text-xs text-slate-500">
+        {{ document.doc_label }} for <a href="{% url 'clients:detail' document.client_id %}" class="link">{{ document.bill_name|default:document.client.name }}</a>
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      {% if document.is_editable %}<a href="{% url 'invoices:update' document.pk %}" class="btn btn-secondary">{% include "components/_icon.html" with name="pencil" class="h-4 w-4" %}Edit</a>{% endif %}
+
+      {% if document.can_issue %}
+      <form method="post" action="{% url 'invoices:issue' document.pk %}" onsubmit="return confirm('Issue {{ document.number|escapejs }}? Stock will be deducted and the invoice can no longer be edited.');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">Issue invoice</button>
+      </form>
+      {% endif %}
+
+      {% if document.is_quotation and document.status == "draft" and not document.converted_at %}
+      <form method="post" action="{% url 'invoices:send' document.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary">Mark as sent</button>
+      </form>
+      {% endif %}
+
+      {% if can_finance and document.can_convert %}
+      <form method="post" action="{% url 'invoices:convert' document.pk %}" onsubmit="return confirm('Convert {{ document.number|escapejs }} to an invoice?');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">Convert to invoice</button>
+      </form>
+      {% endif %}
+
+      {% if can_finance and document.can_receive_payment %}
+      <button type="button" class="btn btn-primary" hx-get="{% url 'payments:create' document.pk %}" hx-target="#modal-root">
+        {% include "components/_icon.html" with name="card" class="h-4 w-4" %}Record payment
+      </button>
+      {% endif %}
+
+      {% if email_ready %}<a href="{% url 'invoices:email' document.pk %}" class="btn btn-secondary">{% include "components/_icon.html" with name="mail" class="h-4 w-4" %}Email</a>{% endif %}
+
+      <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+        <button type="button" class="btn btn-secondary" @click="open = !open" :aria-expanded="open">PDF {% include "components/_icon.html" with name="chevron" class="h-3.5 w-3.5" %}</button>
+        <div x-show="open" x-cloak x-transition class="absolute right-0 z-20 mt-1 w-72 rounded-md border border-slate-200 bg-white py-1 shadow-lg">
+          {% for value, label in print_languages %}
+          <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
+            <span>{{ label }}{% if value == document.print_language %} <span class="text-xs text-slate-500">(default)</span>{% endif %}</span>
+            <span class="flex gap-3">
+              <a href="{% url 'invoices:pdf' document.pk %}?lang={{ value }}" target="_blank" rel="noopener" class="link">View</a>
+              <a href="{% url 'invoices:pdf' document.pk %}?lang={{ value }}&amp;download=1" class="link">Download</a>
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+        <button type="button" class="btn btn-secondary" @click="open = !open" :aria-expanded="open">More {% include "components/_icon.html" with name="chevron" class="h-3.5 w-3.5" %}</button>
+        <div x-show="open" x-cloak x-transition class="absolute right-0 z-20 mt-1 w-56 rounded-md border border-slate-200 bg-white py-1 shadow-lg">
+          <form method="post" action="{% url 'invoices:duplicate' document.pk %}">{% csrf_token %}
+            <button type="submit" class="block w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50">Duplicate as draft</button>
+          </form>
+          <form method="post" action="{% url 'invoices:duplicate' document.pk %}">{% csrf_token %}
+            <input type="hidden" name="as" value="{% if document.is_quotation %}invoice{% else %}quotation{% endif %}">
+            <button type="submit" class="block w-full px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-50">Copy as {% if document.is_quotation %}invoice{% else %}quotation{% endif %}</button>
+          </form>
+          {% if can_finance and document.can_cancel %}
+          <a href="{% url 'invoices:cancel' document.pk %}" class="block px-3 py-1.5 text-sm text-red-700 hover:bg-slate-50">Cancel {{ document.doc_label|lower }}</a>
+          {% endif %}
+          {% if document.is_deletable %}
+          <form method="post" action="{% url 'invoices:delete' document.pk %}" onsubmit="return confirm('Delete draft {{ document.number|escapejs }}? This cannot be undone.');">{% csrf_token %}
+            <button type="submit" class="block w-full px-3 py-1.5 text-left text-sm text-red-700 hover:bg-slate-50">Delete draft</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block content %}
+{% if document.status == "cancelled" %}
+<div class="alert alert-error mb-4"><p>Cancelled on {{ document.cancelled_at|date:"d/m/Y" }}. Reason: {{ document.cancel_reason }}</p></div>
+{% endif %}
+{% if converted_invoice %}
+<div class="alert alert-info mb-4"><p>Converted to invoice <a href="{{ converted_invoice.get_absolute_url }}" class="mono link">{{ converted_invoice.number }}</a> on {{ document.converted_at|date:"d/m/Y" }}.</p></div>
+{% endif %}
+{% if document.source_quotation %}
+<div class="alert alert-info mb-4"><p>Created from quotation <a href="{{ document.source_quotation.get_absolute_url }}" class="mono link">{{ document.source_quotation.number }}</a>.</p></div>
+{% endif %}
+{% if document.is_expired %}
+<div class="alert alert-warning mb-4"><p>This quotation expired on {{ document.valid_until|date:"d/m/Y" }}. Duplicate it to quote at current prices.</p></div>
+{% endif %}
+{% if document.days_overdue %}
+<div class="alert alert-error mb-4"><p>Overdue by {{ document.days_overdue }} day{{ document.days_overdue|pluralize }}. Balance due {{ document.balance_due|bdt }}.</p></div>
+{% endif %}
+{% if warnings %}
+<div class="alert alert-warning mb-4"><div class="space-y-1">{% for w in warnings %}<p>{{ w }}</p>{% endfor %}</div></div>
+{% endif %}
+
+<div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+  <div class="space-y-4">
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Bill to</h2></div>
+      <div class="card-body grid gap-4 sm:grid-cols-2">
+        <div>
+          <p class="font-medium text-slate-900">{{ document.bill_name }}</p>
+          {% if document.bill_contact %}<p class="text-slate-600">{{ document.bill_contact }}</p>{% endif %}
+          <p class="mt-1 whitespace-pre-line text-slate-600">{{ document.bill_address }}</p>
+          <p class="mono mt-1 text-slate-500">{{ document.bill_phone }}{% if document.bill_email %}, {{ document.bill_email }}{% endif %}</p>
+        </div>
+        <dl class="dl">
+          <dt>BIN</dt><dd class="mono">{{ document.bill_bin|default:"-" }}</dd>
+          <dt>TIN</dt><dd class="mono">{{ document.bill_tin|default:"-" }}</dd>
+          <dt>Issue date</dt><dd>{{ document.issue_date|date:"d/m/Y" }}</dd>
+          {% if document.is_quotation %}<dt>Valid until</dt><dd>{{ document.valid_until|date:"d/m/Y"|default:"-" }}</dd>
+          {% else %}<dt>Due date</dt><dd>{{ document.due_date|date:"d/m/Y"|default:"-" }}</dd>{% endif %}
+          <dt>Print language</dt><dd>{{ document.get_print_language_display }}</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Items</h2><span class="text-xs text-slate-500">{{ items|length }} line{{ items|length|pluralize }}</span></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="w-8">#</th>
+              <th>Item</th>
+              <th>Warranty</th>
+              <th class="num">Qty</th>
+              <th class="num">Unit price</th>
+              {% if document.vat_enabled %}<th class="num">VAT</th>{% endif %}
+              <th class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+            <tr class="align-top">
+              <td class="text-slate-500">{{ forloop.counter }}</td>
+              <td>
+                <p class="font-medium text-slate-900">{{ item.description }}</p>
+                {% if item.sku %}<p class="mono text-slate-500">{{ item.sku }}</p>{% endif %}
+                {% if item.serial_number %}<p class="text-xs text-slate-600">Serial: <span class="mono">{{ item.serial_number }}</span></p>{% endif %}
+                {% if item.warranty_note %}<p class="text-xs text-slate-500">{{ item.warranty_note }}</p>{% endif %}
+              </td>
+              <td class="text-slate-600">{{ item.warranty|default:"-" }}</td>
+              <td class="num whitespace-nowrap">{{ item.quantity }} {{ item.unit }}</td>
+              <td class="num whitespace-nowrap">{{ item.unit_price|lakh }}</td>
+              {% if document.vat_enabled %}<td class="num whitespace-nowrap">{{ item.vat_rate|floatformat:"-2" }}%</td>{% endif %}
+              <td class="num whitespace-nowrap">{{ item.line_total|lakh }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="grid gap-4 border-t border-slate-200 p-4 sm:grid-cols-2">
+        <div class="space-y-2 text-sm">
+          <p class="kpi-label">Amount in words</p>
+          <p class="text-slate-800">{{ document.amount_in_words }}</p>
+          {% if document.vat_enabled and vat_rows and document.vat_amount %}
+          <p class="kpi-label pt-2">VAT by rate</p>
+          <table class="w-full text-xs">
+            {% for row in vat_rows %}
+            <tr class="border-t border-slate-100"><td class="py-1">{{ row.rate|floatformat:"-2" }}%</td><td class="py-1 text-right tabular-nums">on {{ row.taxable|bdt }}</td><td class="py-1 text-right tabular-nums">{{ row.vat|bdt }}</td></tr>
+            {% endfor %}
+          </table>
+          {% endif %}
+        </div>
+        <dl class="space-y-1.5 text-sm">
+          <div class="flex justify-between"><dt class="text-slate-600">Subtotal</dt><dd class="tabular-nums">{{ document.subtotal|bdt }}</dd></div>
+          {% if document.discount_amount %}
+          <div class="flex justify-between"><dt class="text-slate-600">Discount</dt><dd class="tabular-nums">-{{ document.discount_amount|bdt }}</dd></div>
+          <div class="flex justify-between"><dt class="text-slate-600">Taxable value</dt><dd class="tabular-nums">{{ document.taxable_amount|bdt }}</dd></div>
+          {% endif %}
+          {% if document.vat_enabled %}<div class="flex justify-between"><dt class="text-slate-600">VAT</dt><dd class="tabular-nums">{{ document.vat_amount|bdt }}</dd></div>{% endif %}
+          {% if document.courier_charge %}<div class="flex justify-between"><dt class="text-slate-600">Courier charge</dt><dd class="tabular-nums">{{ document.courier_charge|bdt }}</dd></div>{% endif %}
+          {% if document.ait_amount %}<div class="flex justify-between"><dt class="text-slate-600">AIT ({{ document.ait_rate|floatformat:"-2" }}%)</dt><dd class="tabular-nums">-{{ document.ait_amount|bdt }}</dd></div>{% endif %}
+          <div class="flex justify-between border-t border-slate-300 pt-2 text-base font-semibold text-slate-900"><dt>Grand total</dt><dd class="tabular-nums">{{ document.grand_total|bdt }}</dd></div>
+          {% if document.is_invoice and document.status != "draft" and document.status != "cancelled" %}
+          <div class="flex justify-between"><dt class="text-slate-600">Paid</dt><dd class="tabular-nums">{{ document.amount_paid|bdt }}</dd></div>
+          <div class="flex justify-between font-semibold text-slate-900"><dt>Balance due</dt><dd class="tabular-nums">{{ document.balance_due|bdt }}</dd></div>
+          {% endif %}
+        </dl>
+      </div>
+    </section>
+
+    {% if document.notes or document.terms or document.internal_notes %}
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Notes and terms</h2></div>
+      <div class="card-body space-y-4">
+        {% if document.notes %}<div><p class="kpi-label">Notes</p><p class="mt-1 whitespace-pre-line">{{ document.notes }}</p></div>{% endif %}
+        {% if document.internal_notes %}<div><p class="kpi-label">Internal notes (not printed)</p><p class="mt-1 whitespace-pre-line">{{ document.internal_notes }}</p></div>{% endif %}
+        {% if document.terms %}<div><p class="kpi-label">Warranty and return terms</p><p class="mt-1 whitespace-pre-line text-xs text-slate-600">{{ document.terms }}</p></div>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="space-y-4 self-start">
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Delivery</h2></div>
+      <dl class="dl p-4">
+        <dt>Courier</dt><dd>{{ document.courier_name|default:"-" }}</dd>
+        <dt>Zone</dt><dd>{{ document.get_courier_zone_display }}</dd>
+        <dt>Service</dt><dd>{{ document.get_courier_service_display }}</dd>
+        <dt>Charge</dt><dd class="tabular-nums">{{ document.courier_charge|bdt }}</dd>
+        {% if document.is_invoice %}<dt>Consignment</dt><dd class="mono">{{ document.courier_tracking_id|default:"Not set" }}</dd>{% endif %}
+      </dl>
+      {% if tracking_form %}
+      <form method="post" action="{% url 'invoices:tracking' document.pk %}" class="space-y-3 border-t border-slate-200 p-4 print:hidden">
+        {% csrf_token %}
+        {% for field in tracking_form %}{% include "components/_field.html" with field=field %}{% endfor %}
+        <button type="submit" class="btn btn-secondary btn-sm">Save courier details</button>
+      </form>
+      {% endif %}
+    </section>
+
+    {% if document.is_invoice and document.status != "draft" and document.status != "cancelled" %}
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Payments</h2>
+        <span class="text-xs tabular-nums text-slate-500">{{ document.amount_paid|bdt }} of {{ document.grand_total|bdt }}</span>
+      </div>
+      {% if can_finance %}
+      <ul class="divide-y divide-slate-100">
+        {% for p in payments %}
+        <li class="px-4 py-2.5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-medium tabular-nums text-slate-900">{{ p.amount|bdt }}</p>
+              <p class="text-xs text-slate-500">{{ p.payment_date|date:"d/m/Y" }}, {{ p.get_method_display }}</p>
+              {% if p.transaction_id %}<p class="mono text-slate-600">{{ p.transaction_id }}</p>{% endif %}
+              {% if p.paid_from %}<p class="mono text-slate-500">from {{ p.paid_from }}</p>{% endif %}
+              {% if p.note %}<p class="text-xs text-slate-500">{{ p.note }}</p>{% endif %}
+            </div>
+            <div class="flex shrink-0 gap-1">
+              <button type="button" class="btn btn-ghost btn-sm" hx-get="{% url 'payments:update' p.pk %}" hx-target="#modal-root">Edit</button>
+              <a href="{% url 'payments:delete' p.pk %}" class="btn btn-ghost btn-sm text-red-700">Delete</a>
+            </div>
+          </div>
+        </li>
+        {% empty %}
+        <li class="empty">No payments recorded.</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">Payment details are visible to Admin and Accountant roles.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if document.is_invoice %}
+    {% with reminders=document.reminders.all %}
+    {% if reminders %}
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Reminders sent</h2></div>
+      <ul class="divide-y divide-slate-100 text-sm">
+        {% for r in reminders %}
+        <li class="px-4 py-2">
+          <p>{{ r.sent_at|date:"d/m/Y" }}, {{ r.days_overdue }} day{{ r.days_overdue|pluralize }} overdue</p>
+          <p class="text-xs text-slate-500">{{ r.to_email }}, balance {{ r.balance_due|bdt }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% endwith %}
+    {% endif %}
+
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Record</h2></div>
+      <dl class="dl p-4">
+        <dt>Created</dt><dd>{{ document.created_at|date:"d/m/Y h:i A" }}</dd>
+        <dt>Created by</dt><dd>{{ document.created_by.display_name|default:"-" }}</dd>
+        {% if document.sent_at %}<dt>Issued</dt><dd>{{ document.sent_at|date:"d/m/Y h:i A" }}</dd>{% endif %}
+        <dt>VAT</dt><dd>{% if document.vat_enabled %}Charged{% else %}Not charged{% endif %}</dd>
+        <dt>Verify link</dt><dd class="mono break-all text-xs"><a href="{{ verification_url }}" class="link" target="_blank" rel="noopener">{{ verification_url }}</a></dd>
+      </dl>
+    </section>
+
+    {% if history %}
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">History</h2></div>
+      <ul class="divide-y divide-slate-100 text-sm">
+        {% for h in history %}
+        <li class="px-4 py-2">
+          <p class="text-slate-800">{% if h.message %}{{ h.message }}{% else %}{{ h.get_action_display }}{% endif %}</p>
+          <p class="text-xs text-slate-500">{{ h.created_at|date:"d/m/Y h:i A" }}, {{ h.username|default:"System" }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

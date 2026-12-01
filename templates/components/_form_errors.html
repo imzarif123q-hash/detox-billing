@@ -1,0 +1,7 @@
+{% if form.non_field_errors %}
+<div class="alert alert-error mb-4" role="alert">
+  <div class="space-y-0.5">
+    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  </div>
+</div>
+{% endif %}

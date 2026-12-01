@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{% if is_quotation %}Quotations{% else %}Invoices{% endif %}{% endblock %}
+{% block page_title %}{% if is_quotation %}Quotations{% else %}Invoices{% endif %}{% endblock %}
+{% block page_actions %}
+  {% if is_quotation %}
+    <a href="{% url 'invoices:quotation-create' %}" class="btn btn-primary">{% include "components/_icon.html" with name="plus" class="h-4 w-4" %}New quotation</a>
+  {% else %}
+    <a href="{% url 'invoices:create' %}" class="btn btn-primary">{% include "components/_icon.html" with name="plus" class="h-4 w-4" %}New invoice</a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<nav class="mb-3 flex flex-wrap items-center gap-1" aria-label="Status filter">
+  {% if is_quotation %}
+    <a href="{% url 'invoices:quotation-list' %}" class="pill {% if not filters.status %}pill-active{% endif %}">All</a>
+    <a href="?status=draft" class="pill {% if filters.status == 'draft' %}pill-active{% endif %}">Draft <span class="pill-count">{{ status_counts.draft|default:0 }}</span></a>
+    <a href="?status=sent" class="pill {% if filters.status == 'sent' %}pill-active{% endif %}">Sent <span class="pill-count">{{ status_counts.sent|default:0 }}</span></a>
+    <a href="?status=expired" class="pill {% if filters.status == 'expired' %}pill-active{% endif %}">Expired</a>
+    <a href="?status=converted" class="pill {% if filters.status == 'converted' %}pill-active{% endif %}">Converted</a>
+    <a href="?status=cancelled" class="pill {% if filters.status == 'cancelled' %}pill-active{% endif %}">Cancelled <span class="pill-count">{{ status_counts.cancelled|default:0 }}</span></a>
+  {% else %}
+    <a href="{% url 'invoices:list' %}" class="pill {% if not filters.status %}pill-active{% endif %}">All</a>
+    <a href="?status=unpaid" class="pill {% if filters.status == 'unpaid' %}pill-active{% endif %}">Unpaid</a>
+    <a href="?status=cod_pending" class="pill {% if filters.status == 'cod_pending' %}pill-active{% endif %}">COD pending</a>
+    <a href="?status=draft" class="pill {% if filters.status == 'draft' %}pill-active{% endif %}">Draft <span class="pill-count">{{ status_counts.draft|default:0 }}</span></a>
+    <a href="?status=sent" class="pill {% if filters.status == 'sent' %}pill-active{% endif %}">Sent <span class="pill-count">{{ status_counts.sent|default:0 }}</span></a>
+    <a href="?status=partially_paid" class="pill {% if filters.status == 'partially_paid' %}pill-active{% endif %}">Partially paid <span class="pill-count">{{ status_counts.partially_paid|default:0 }}</span></a>
+    <a href="?status=overdue" class="pill {% if filters.status == 'overdue' %}pill-active{% endif %}">Overdue <span class="pill-count">{{ status_counts.overdue|default:0 }}</span></a>
+    <a href="?status=paid" class="pill {% if filters.status == 'paid' %}pill-active{% endif %}">Paid <span class="pill-count">{{ status_counts.paid|default:0 }}</span></a>
+    <a href="?status=cancelled" class="pill {% if filters.status == 'cancelled' %}pill-active{% endif %}">Cancelled <span class="pill-count">{{ status_counts.cancelled|default:0 }}</span></a>
+  {% endif %}
+</nav>
+
+<form method="get" class="mb-3 flex flex-wrap items-end gap-2"
+      hx-get="{% if is_quotation %}{% url 'invoices:quotation-list' %}{% else %}{% url 'invoices:list' %}{% endif %}"
+      hx-target="#results" hx-push-url="true" hx-sync="this:replace" hx-trigger="input delay:300ms, change, submit">
+  {% if filters.status %}<input type="hidden" name="status" value="{{ filters.status }}">{% endif %}
+  {% if filters.client %}<input type="hidden" name="client" value="{{ filters.client }}">{% endif %}
+  <div class="w-full sm:w-64">
+    <label class="label" for="f-q">Search</label>
+    <input id="f-q" type="search" name="q" value="{{ filters.q }}" class="input" placeholder="Number, client, phone{% if not is_quotation %} or consignment ID{% endif %}" autocomplete="off">
+  </div>
+  <div>
+    <label class="label" for="f-from">From</label>
+    <input id="f-from" type="date" name="from" value="{{ filters.from }}" class="input">
+  </div>
+  <div>
+    <label class="label" for="f-to">To</label>
+    <input id="f-to" type="date" name="to" value="{{ filters.to }}" class="input">
+  </div>
+  <div>
+    <label class="label" for="f-sort">Sort</label>
+    <select id="f-sort" name="sort" class="input select">
+      <option value="newest"{% if filters.sort == "newest" or not filters.sort %} selected{% endif %}>Newest first</option>
+      <option value="oldest"{% if filters.sort == "oldest" %} selected{% endif %}>Oldest first</option>
+      <option value="highest"{% if filters.sort == "highest" %} selected{% endif %}>Highest total</option>
+      <option value="lowest"{% if filters.sort == "lowest" %} selected{% endif %}>Lowest total</option>
+      {% if not is_quotation %}<option value="due"{% if filters.sort == "due" %} selected{% endif %}>Due date</option>{% endif %}
+    </select>
+  </div>
+  {% if not is_quotation %}
+  <label class="flex h-8 cursor-pointer items-center gap-2 text-sm text-slate-700">
+    <input type="checkbox" name="cod" value="1" class="checkbox mt-0"{% if filters.cod == "1" %} checked{% endif %}> COD only
+  </label>
+  {% endif %}
+  <a href="{% if is_quotation %}{% url 'invoices:quotation-list' %}{% else %}{% url 'invoices:list' %}{% endif %}" class="btn btn-ghost">Clear</a>
+</form>
+
+<div class="card" id="results">
+  {% include "invoices/_document_rows.html" %}
+</div>
+{% endblock %}

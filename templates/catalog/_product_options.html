@@ -1,0 +1,18 @@
+{% for p in products %}
+<li>
+  <button type="button" data-add-product="{{ p.pk }}" class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-slate-50">
+    <span class="min-w-0">
+      <span class="block truncate font-medium text-slate-900">{{ p.name }}</span>
+      <span class="mono text-slate-500">{{ p.sku }}</span>
+    </span>
+    <span class="shrink-0 text-right">
+      <span class="block tabular-nums text-slate-900">{{ p.unit_price|bdt }}</span>
+      <span class="text-xs {% if p.stock_status == 'out' %}text-red-700{% elif p.stock_status == 'low' %}text-amber-700{% else %}text-slate-500{% endif %}">
+        {% if p.stock_status == "untracked" %}Not tracked{% elif p.stock_status == "out" %}Out of stock{% else %}{{ p.stock_quantity }} in stock{% endif %}
+      </span>
+    </span>
+  </button>
+</li>
+{% empty %}
+<li class="px-3 py-2 text-sm text-slate-500">No matching products.</li>
+{% endfor %}

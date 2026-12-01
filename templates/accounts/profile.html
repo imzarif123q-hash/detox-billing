@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block page_title %}Profile{% endblock %}
+{% block page_actions %}<a href="{% url 'accounts:password-change' %}" class="btn btn-secondary">Change password</a>{% endblock %}
+
+{% block content %}
+<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+  <form method="post" class="card">
+    {% csrf_token %}
+    <div class="card-body space-y-4">
+      {% include "components/_form_errors.html" %}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% for field in form %}
+          {% include "components/_field.html" with field=field %}
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card-footer">
+      <button type="submit" class="btn btn-primary">Save profile</button>
+    </div>
+  </form>
+
+  <aside class="card self-start">
+    <div class="card-header"><h2 class="card-title">Account</h2></div>
+    <dl class="dl p-4">
+      <dt>Username</dt><dd class="font-mono text-xs">{{ user.username }}</dd>
+      <dt>Role</dt><dd>{{ user.get_role_display }}</dd>
+      <dt>Last sign-in</dt><dd>{{ user.last_login|date:"d/m/Y h:i A"|default:"-" }}</dd>
+      <dt>Member since</dt><dd>{{ user.date_joined|date:"d/m/Y" }}</dd>
+    </dl>
+  </aside>
+</div>
+{% endblock %}

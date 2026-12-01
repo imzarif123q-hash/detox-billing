@@ -1,0 +1,22 @@
+{% if field.is_hidden %}{{ field }}{% else %}
+<div class="{{ wrapper_class }}{% if field.errors %} has-error{% endif %}">
+  {% if field.widget_type == "checkbox" %}
+    <label for="{{ field.id_for_label }}" class="flex cursor-pointer items-start gap-2 pt-1">
+      {{ field }}
+      <span>
+        <span class="text-sm font-medium text-slate-700">{{ field.label }}</span>
+        {% if field.help_text %}<span class="help mt-0 block">{{ field.help_text|safe }}</span>{% endif %}
+      </span>
+    </label>
+  {% else %}
+    {% if field.widget_type == "radioselect" %}
+      <span class="label">{{ field.label }}{% if field.field.required %}<span class="text-red-600" aria-hidden="true"> *</span>{% endif %}</span>
+    {% else %}
+      <label for="{{ field.id_for_label }}" class="label">{{ field.label }}{% if field.field.required %}<span class="text-red-600" aria-hidden="true"> *</span>{% endif %}</label>
+    {% endif %}
+    {{ field }}
+    {% if field.help_text %}<div class="help">{{ field.help_text|safe }}</div>{% endif %}
+  {% endif %}
+  {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+</div>
+{% endif %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block shell %}
+<div class="flex min-h-screen items-center justify-center px-4 py-10">
+  <div class="w-full max-w-sm">
+    <div class="mb-5 flex items-center gap-2.5">
+      {% if company.logo %}
+        <img src="{{ company.logo.url }}" alt="" class="h-9 w-9 rounded object-contain">
+      {% else %}
+        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-base font-bold text-accent-fg">{{ company.name|slice:":1"|upper }}</span>
+      {% endif %}
+      <div>
+        <p class="text-sm font-semibold leading-tight text-slate-900">{{ company.name }}</p>
+        <p class="text-xs text-slate-500">Billing and order management</p>
+      </div>
+    </div>
+
+    {% include "components/_messages.html" %}
+
+    <form method="post" action="{% url 'accounts:login' %}" class="card space-y-4 p-5">
+      {% csrf_token %}
+      <h1 class="text-base font-semibold text-slate-900">Sign in</h1>
+      {% include "components/_form_errors.html" %}
+      {% for field in form %}
+        {% include "components/_field.html" with field=field %}
+      {% endfor %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn btn-primary w-full">Sign in</button>
+    </form>
+    <p class="mt-4 text-center text-xs text-slate-500">Accounts are created by an administrator.</p>
+  </div>
+</div>
+{% endblock %}

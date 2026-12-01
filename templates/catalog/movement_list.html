@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Stock ledger{% endblock %}
+{% block page_title %}Stock ledger{% endblock %}
+{% block page_subtitle %}<p class="mt-0.5 text-xs text-slate-500">Every stock change, with the balance after it.</p>{% endblock %}
+
+{% block content %}
+<form method="get" class="mb-3 flex flex-wrap items-end gap-2">
+  <div class="w-full sm:w-64">
+    <label class="label" for="f-q">Search</label>
+    <input id="f-q" type="search" name="q" value="{{ filters.q }}" class="input" placeholder="Product, SKU or reference">
+  </div>
+  <div>
+    <label class="label" for="f-reason">Reason</label>
+    <select id="f-reason" name="reason" class="input select">
+      <option value="">All reasons</option>
+      {% for value, label in reasons %}<option value="{{ value }}"{% if filters.reason == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="label" for="f-from">From</label>
+    <input id="f-from" type="date" name="from" value="{{ filters.from }}" class="input">
+  </div>
+  <div>
+    <label class="label" for="f-to">To</label>
+    <input id="f-to" type="date" name="to" value="{{ filters.to }}" class="input">
+  </div>
+  <button type="submit" class="btn btn-secondary">Filter</button>
+  {% if filters.q or filters.reason or filters.from or filters.to %}<a href="{% url 'catalog:movement-list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+</form>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Product</th>
+          <th>Reason</th>
+          <th>Reference</th>
+          <th class="num">Change</th>
+          <th class="num">Balance</th>
+          <th>By</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in movements %}
+        <tr>
+          <td class="whitespace-nowrap text-slate-600">{{ m.created_at|date:"d/m/Y h:i A" }}</td>
+          <td>
+            <a href="{% url 'catalog:product-detail' m.product_id %}" class="font-medium text-slate-900 hover:underline">{{ m.product.name }}</a>
+            <p class="mono text-slate-500">{{ m.product.sku }}</p>
+          </td>
+          <td>{{ m.get_reason_display }}{% if m.note %}<p class="text-xs text-slate-500">{{ m.note }}</p>{% endif %}</td>
+          <td class="mono">{{ m.reference|default:"-" }}</td>
+          <td class="num font-medium {% if m.quantity_change > 0 %}text-emerald-700{% else %}text-red-700{% endif %}">{% if m.quantity_change > 0 %}+{% endif %}{{ m.quantity_change }}</td>
+          <td class="num">{{ m.balance_after }}</td>
+          <td>{{ m.created_by.display_name|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="empty">No stock movements match these filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "components/_pagination.html" %}
+</div>
+{% endblock %}

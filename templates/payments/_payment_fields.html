@@ -1,0 +1,26 @@
+<div class="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <p class="mono font-medium text-slate-900">{{ invoice.number }}</p>
+    <p class="text-slate-600">{{ invoice.bill_name }}</p>
+  </div>
+  <dl class="mt-2 grid grid-cols-3 gap-2 text-xs">
+    <div><dt class="text-slate-500">Invoice total</dt><dd class="font-medium tabular-nums text-slate-900">{{ invoice.grand_total|bdt }}</dd></div>
+    <div><dt class="text-slate-500">Paid so far</dt><dd class="font-medium tabular-nums text-slate-900">{{ invoice.amount_paid|bdt }}</dd></div>
+    <div><dt class="text-slate-500">Can record up to</dt><dd class="font-medium tabular-nums text-slate-900">{{ form.max_amount|bdt }}</dd></div>
+  </dl>
+</div>
+{% include "components/_form_errors.html" %}
+<div class="grid gap-4 sm:grid-cols-2"
+     x-data="{ method: '{{ form.method.value|default:"bkash" }}' }"
+     @change="if ($event.target.name === 'method') { method = $event.target.value }">
+  {% include "components/_field.html" with field=form.amount %}
+  {% include "components/_field.html" with field=form.method %}
+  {% include "components/_field.html" with field=form.payment_date %}
+  <div>
+    {% include "components/_field.html" with field=form.transaction_id %}
+    <p class="help" x-show="method === 'cash_cod'">Not needed for cash or Pathao COD.</p>
+    <p class="help" x-show="method !== 'cash_cod'">Required: TrxID, bank reference or card approval code.</p>
+  </div>
+  {% include "components/_field.html" with field=form.paid_from %}
+  {% include "components/_field.html" with field=form.note wrapper_class="sm:col-span-2" %}
+</div>

@@ -1,0 +1,16 @@
+{% autoescape off %}{{ message }}
+
+--------------------------------------------
+{{ document.doc_label }} {{ document.number }}
+Date: {{ document.issue_date|bdate }}
+Total: {{ document.grand_total|bdt }}
+{% if document.is_invoice and document.status != "draft" and document.status != "cancelled" %}Balance due: {{ document.balance_due|bdt }}
+{% if document.due_date and document.balance_due > 0 %}Due date: {{ document.due_date|bdate }}
+{% endif %}{% elif document.is_quotation and document.valid_until %}Valid until: {{ document.valid_until|bdate }}
+{% endif %}Verify this document: {{ verification_url }}
+--------------------------------------------
+{{ company.name }}
+{{ company.address }}
+{% if company.phone %}Phone: {{ company.phone }}
+{% endif %}WhatsApp support: {{ company.whatsapp }}
+{% endautoescape %}

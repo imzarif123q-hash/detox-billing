@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Reports{% endblock %}
+{% block page_subtitle %}<p class="mt-0.5 text-xs text-slate-500">Every report can be exported to CSV or Excel with the filters you choose.</p>{% endblock %}
+
+{% block content %}
+<div class="grid gap-4 md:grid-cols-3">
+  <a href="{% url 'reports:sales' %}" class="kpi">
+    <p class="kpi-label">Sales report</p>
+    <p class="mt-2 text-sm text-slate-700">Invoices by day or month, retail against corporate, category revenue, collections by method and top clients.</p>
+  </a>
+  <a href="{% url 'reports:vat' %}" class="kpi">
+    <p class="kpi-label">VAT summary</p>
+    <p class="mt-2 text-sm text-slate-700">Taxable value and VAT by rate and month, an invoice-level register with client BIN and TIN, and cancelled invoices.</p>
+  </a>
+  <a href="{% url 'reports:aging' %}" class="kpi">
+    <p class="kpi-label">Aging receivables</p>
+    <p class="mt-2 text-sm text-slate-700">Outstanding balances by client, grouped by how many days they are past due.</p>
+  </a>
+</div>
+{% endblock %}

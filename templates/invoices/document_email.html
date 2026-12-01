@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Email {{ document.number }}{% endblock %}
+{% block page_title %}Email {{ document.doc_label|lower }}{% endblock %}
+{% block page_subtitle %}<p class="mt-0.5 font-mono text-xs text-slate-500">{{ document.number }}</p>{% endblock %}
+{% block page_actions %}<a href="{{ document.get_absolute_url }}" class="btn btn-secondary">Back to {{ document.doc_label|lower }}</a>{% endblock %}
+
+{% block content %}
+<form method="post" class="card max-w-2xl">
+  {% csrf_token %}
+  <div class="card-body space-y-4">
+    {% include "components/_form_errors.html" %}
+    {% for field in form %}{% include "components/_field.html" with field=field %}{% endfor %}
+    <p class="help">The PDF is attached in the document's print language ({{ document.get_print_language_display }}).{% if document.is_quotation and document.status == "draft" %} Sending marks this quotation as sent.{% endif %}</p>
+  </div>
+  <div class="card-footer">
+    <a href="{{ document.get_absolute_url }}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary">{% include "components/_icon.html" with name="mail" class="h-4 w-4" %}Send email</button>
+  </div>
+</form>
+{% endblock %}

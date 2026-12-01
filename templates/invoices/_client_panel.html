@@ -1,0 +1,24 @@
+{% load l10n %}{% if client %}
+<div data-client-defaults data-zone="{{ zone }}" data-standard="{{ rates.standard|unlocalize }}" data-express="{{ rates.express|unlocalize }}" data-due-days="{{ due_days }}" data-valid-days="{{ valid_days }}" data-vat="{% if vat_default %}1{% else %}0{% endif %}" class="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div class="min-w-0">
+      <p class="font-medium text-slate-900">{{ client.name }} <span class="mono text-slate-500">{{ client.code }}</span></p>
+      <p class="text-slate-600">{{ client.get_customer_type_display }}{% if client.contact_person %}, {{ client.contact_person }}{% endif %}</p>
+    </div>
+    <a href="{% url 'clients:detail' client.pk %}" class="link text-xs" target="_blank" rel="noopener">View client</a>
+  </div>
+  <dl class="dl">
+    <dt>Phone</dt><dd class="mono">{{ client.phone }}</dd>
+    <dt>Address</dt><dd class="whitespace-pre-line">{{ client.address }}</dd>
+    <dt>BIN / TIN</dt><dd class="mono">{{ client.bin_number|default:"-" }} / {{ client.tin_number|default:"-" }}</dd>
+    <dt>Delivery</dt><dd>{{ client.get_delivery_zone_display }}, standard {{ rates.standard|bdt:0 }}, express {{ rates.express|bdt:0 }}</dd>
+    <dt>Outstanding</dt><dd class="tabular-nums">{{ summary.outstanding|bdt }}{% if summary.overdue > 0 %} <span class="text-red-700">({{ summary.overdue|bdt }} overdue)</span>{% endif %}</dd>
+    {% if summary.credit_limit is not None %}<dt>Credit limit</dt><dd class="tabular-nums">{{ summary.credit_limit|bdt }}, available {{ summary.credit_available|bdt }}</dd>{% endif %}
+    <dt>Terms</dt><dd>{{ due_days }} day{{ due_days|pluralize }} for invoices</dd>
+  </dl>
+  {% if needs_bin %}<div class="alert alert-warning"><p>No BIN on file. A VAT invoice cannot be issued to this corporate client until it is added.</p></div>{% endif %}
+  {% if summary.over_limit %}<div class="alert alert-warning"><p>This client is over the credit limit.</p></div>{% endif %}
+</div>
+{% else %}
+<p class="help">Select a client to see their balance, BIN status and courier rates.</p>
+{% endif %}

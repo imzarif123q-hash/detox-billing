@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_actions %}<a href="{% if object %}{% url 'catalog:product-detail' object.pk %}{% else %}{% url 'catalog:product-list' %}{% endif %}" class="btn btn-secondary">Cancel</a>{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="space-y-4">
+  {% csrf_token %}
+  {% include "components/_form_errors.html" %}
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Product details</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2">
+      {% include "components/_field.html" with field=form.name wrapper_class="sm:col-span-2" %}
+      {% include "components/_field.html" with field=form.sku %}
+      {% include "components/_field.html" with field=form.brand %}
+      {% include "components/_field.html" with field=form.category %}
+      {% include "components/_field.html" with field=form.unit %}
+      {% include "components/_field.html" with field=form.description wrapper_class="sm:col-span-2" %}
+      {% include "components/_field.html" with field=form.image %}
+      {% include "components/_field.html" with field=form.is_active %}
+    </div>
+    <datalist id="brand-suggestions">{% for b in brand_suggestions %}<option value="{{ b }}">{% endfor %}</datalist>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Pricing and warranty</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {% include "components/_field.html" with field=form.unit_price %}
+      {% include "components/_field.html" with field=form.cost_price %}
+      {% include "components/_field.html" with field=form.default_vat_rate %}
+      {% include "components/_field.html" with field=form.warranty_period %}
+      {% include "components/_field.html" with field=form.hs_code %}
+    </div>
+    <datalist id="warranty-presets">{% for w in warranty_presets %}<option value="{{ w }}">{% endfor %}</datalist>
+  </section>
+
+  <section class="card" x-data="{ track: {{ form.track_stock.value|yesno:'true,false' }} }" @change="if ($event.target.name === 'track_stock') { track = $event.target.checked }">
+    <div class="card-header"><h2 class="card-title">Inventory</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="sm:col-span-2 lg:col-span-3">{% include "components/_field.html" with field=form.track_stock %}</div>
+      {% if form.opening_stock %}<div x-show="track">{% include "components/_field.html" with field=form.opening_stock %}</div>{% endif %}
+      <div x-show="track">{% include "components/_field.html" with field=form.low_stock_threshold %}</div>
+      <div x-show="track" class="sm:col-span-2">{% include "components/_field.html" with field=form.allow_backorder %}</div>
+    </div>
+  </section>
+
+  <div class="flex justify-end gap-2">
+    <a href="{% if object %}{% url 'catalog:product-detail' object.pk %}{% else %}{% url 'catalog:product-list' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary">Save product</button>
+  </div>
+</form>
+{% endblock %}

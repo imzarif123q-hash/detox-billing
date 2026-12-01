@@ -1,0 +1,17 @@
+<dl class="space-y-1.5 text-sm">
+  <div class="flex justify-between"><dt class="text-slate-600">Subtotal</dt><dd class="tabular-nums">{{ totals.subtotal|bdt }}</dd></div>
+  {% if totals.discount_amount %}
+  <div class="flex justify-between"><dt class="text-slate-600">Discount</dt><dd class="tabular-nums">-{{ totals.discount_amount|bdt }}</dd></div>
+  <div class="flex justify-between"><dt class="text-slate-600">Taxable value</dt><dd class="tabular-nums">{{ totals.taxable_amount|bdt }}</dd></div>
+  {% endif %}
+  {% if vat_enabled %}<div class="flex justify-between"><dt class="text-slate-600">VAT</dt><dd class="tabular-nums">{{ totals.vat_amount|bdt }}</dd></div>{% endif %}
+  {% if totals.courier_charge %}<div class="flex justify-between"><dt class="text-slate-600">Courier charge</dt><dd class="tabular-nums">{{ totals.courier_charge|bdt }}</dd></div>{% endif %}
+  {% if totals.ait_amount %}<div class="flex justify-between"><dt class="text-slate-600">AIT ({{ ait_rate|floatformat:"-2" }}%)</dt><dd class="tabular-nums">-{{ totals.ait_amount|bdt }}</dd></div>{% endif %}
+  <div class="flex items-baseline justify-between border-t border-slate-300 pt-2">
+    <dt class="font-semibold text-slate-900">Grand total</dt>
+    <dd class="text-lg font-semibold tabular-nums text-slate-900">{{ totals.grand_total|bdt }}</dd>
+  </div>
+</dl>
+<p class="mt-2 text-xs text-slate-500">{{ amount_words }}</p>
+<p class="mt-1 text-xs text-slate-400">{{ line_count }} line{{ line_count|pluralize }}</p>
+{% for item in line_amounts %}<span id="line-total-{{ item.index }}" class="tabular-nums text-sm font-medium text-slate-900" hx-swap-oob="true">{{ item.amounts.line_total|lakh }}</span>{% endfor %}

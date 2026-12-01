@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block page_title %}{{ product.name }}{% endblock %}
+{% block page_subtitle %}
+<p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+  <span class="mono">{{ product.sku }}</span>
+  <span>{{ product.brand }}</span>
+  <span class="badge badge-slate">{{ product.get_category_display }}</span>
+  {% if product.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-zinc">Inactive</span>{% endif %}
+</p>
+{% endblock %}
+{% block page_actions %}
+  {% if product.is_active %}<a href="{% url 'invoices:create' %}?product={{ product.pk }}" class="btn btn-secondary">Invoice this product</a>{% endif %}
+  {% if show_cost %}
+    <a href="{% url 'catalog:product-update' product.pk %}" class="btn btn-secondary">Edit</a>
+    <form method="post" action="{% url 'catalog:product-toggle' product.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-secondary">{% if product.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+    </form>
+  {% endif %}
+  {% if user.can_manage_users %}<a href="{% url 'catalog:product-delete' product.pk %}" class="btn btn-secondary text-red-700">Delete</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+  <div class="space-y-4">
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Product</h2></div>
+      <div class="card-body grid gap-4 sm:grid-cols-[1fr_auto]">
+        <dl class="dl">
+          <dt>Unit price</dt><dd class="font-medium tabular-nums">{{ product.unit_price|bdt }}</dd>
+          <dt>Default VAT</dt><dd>{{ product.default_vat_rate|floatformat:"-2" }}%, price with VAT {{ product.price_incl_vat|bdt }}</dd>
+          {% if show_cost %}
+          <dt>Cost price</dt><dd class="tabular-nums">{{ product.cost_price|bdt }}</dd>
+          <dt>Margin</dt><dd class="tabular-nums">{{ product.margin|bdt }} ({{ product.margin_percent }}%)</dd>
+          {% endif %}
+          <dt>Warranty</dt><dd>{{ product.warranty_period }}</dd>
+          <dt>Unit</dt><dd>{{ product.unit }}</dd>
+          <dt>HS code</dt><dd class="mono">{{ product.hs_code|default:"-" }}</dd>
+          {% if product.description %}<dt>Description</dt><dd class="whitespace-pre-line">{{ product.description }}</dd>{% endif %}
+        </dl>
+        {% if product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}" class="h-40 w-40 rounded-md border border-slate-200 object-contain">{% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Stock history</h2>
+        {% if user.can_manage_finance %}<a href="{% url 'catalog:movement-list' %}?q={{ product.sku }}" class="link text-xs">Full ledger</a>{% endif %}
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Reason</th>
+              <th>Reference</th>
+              <th class="num">Change</th>
+              <th class="num">Balance</th>
+              <th>By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in movements %}
+            <tr>
+              <td class="whitespace-nowrap text-slate-600">{{ m.created_at|date:"d/m/Y h:i A" }}</td>
+              <td>{{ m.get_reason_display }}{% if m.note %}<p class="text-xs text-slate-500">{{ m.note }}</p>{% endif %}</td>
+              <td class="mono">{{ m.reference|default:"-" }}</td>
+              <td class="num font-medium {% if m.quantity_change > 0 %}text-emerald-700{% else %}text-red-700{% endif %}">{% if m.quantity_change > 0 %}+{% endif %}{{ m.quantity_change }}</td>
+              <td class="num">{{ m.balance_after }}</td>
+              <td>{{ m.created_by.display_name|default:"-" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="empty">No stock movements yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <aside class="space-y-4 self-start">
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Stock</h2>{% include "components/_stock_badge.html" with p=product %}</div>
+      <dl class="dl p-4">
+        <dt>On hand</dt><dd class="font-medium tabular-nums">{% if product.track_stock %}{{ product.stock_quantity }} {{ product.unit }}{% else %}Not tracked{% endif %}</dd>
+        <dt>Low-stock alert</dt><dd>At {{ product.low_stock_threshold }} or fewer</dd>
+        <dt>Backorders</dt><dd>{% if product.allow_backorder %}Allowed{% else %}Not allowed{% endif %}</dd>
+      </dl>
+    </section>
+
+    {% if product.track_stock %}
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Adjust stock</h2></div>
+      <form method="post" action="{% url 'catalog:product-stock' product.pk %}">
+        {% csrf_token %}
+        <div class="card-body space-y-3">
+          {% for field in adjust_form %}{% include "components/_field.html" with field=field %}{% endfor %}
+        </div>
+        <div class="card-footer"><button type="submit" class="btn btn-primary">Apply adjustment</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

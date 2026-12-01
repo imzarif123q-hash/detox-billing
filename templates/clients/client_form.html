@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_actions %}<a href="{% if object %}{% url 'clients:detail' object.pk %}{% else %}{% url 'clients:list' %}{% endif %}" class="btn btn-secondary">Cancel</a>{% endblock %}
+
+{% block content %}
+<form method="post" class="space-y-4"
+      x-data="{ type: '{{ form.customer_type.value|default:"retail" }}' }"
+      @change="if ($event.target.name === 'customer_type') { type = $event.target.value }">
+  {% csrf_token %}
+  {% include "components/_form_errors.html" %}
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Customer</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2">
+      {% include "components/_field.html" with field=form.customer_type %}
+      {% include "components/_field.html" with field=form.name %}
+      {% include "components/_field.html" with field=form.contact_person %}
+      {% include "components/_field.html" with field=form.phone %}
+      {% include "components/_field.html" with field=form.alt_phone %}
+      {% include "components/_field.html" with field=form.email %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Delivery address</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2">
+      {% include "components/_field.html" with field=form.address wrapper_class="sm:col-span-2" %}
+      {% include "components/_field.html" with field=form.area %}
+      {% include "components/_field.html" with field=form.district %}
+      {% include "components/_field.html" with field=form.delivery_zone %}
+    </div>
+    <datalist id="area-suggestions">{% for name in area_suggestions %}<option value="{{ name }}">{% endfor %}</datalist>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Tax registration</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2">
+      {% include "components/_field.html" with field=form.bin_number %}
+      {% include "components/_field.html" with field=form.tin_number %}
+      <p class="help sm:col-span-2" x-show="type === 'corporate'">Corporate buyers need a BIN before a VAT invoice can be issued to them.</p>
+      <p class="help sm:col-span-2" x-show="type !== 'corporate'">Optional for retail buyers.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2 class="card-title">Billing terms</h2></div>
+    <div class="card-body grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {% include "components/_field.html" with field=form.default_due_days %}
+      {% include "components/_field.html" with field=form.credit_limit %}
+      {% include "components/_field.html" with field=form.opening_balance %}
+      {% include "components/_field.html" with field=form.notes wrapper_class="sm:col-span-2 lg:col-span-3" %}
+      {% include "components/_field.html" with field=form.is_active %}
+    </div>
+  </section>
+
+  <div class="flex justify-end gap-2">
+    <a href="{% if object %}{% url 'clients:detail' object.pk %}{% else %}{% url 'clients:list' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary">Save client</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var district = document.getElementById("id_district");
+    var zone = document.getElementById("id_delivery_zone");
+    if (!district || !zone) { return; }
+    district.addEventListener("change", function () {
+      zone.value = district.value === "Dhaka" ? "inside_dhaka" : "outside_dhaka";
+    });
+  })();
+</script>
+{% endblock %}

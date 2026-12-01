@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ client.name }}{% endblock %}
+{% block page_title %}Delete client{% endblock %}
+
+{% block content %}
+<form method="post" class="card max-w-xl">
+  {% csrf_token %}
+  <div class="card-body space-y-3">
+    <p>You are about to delete <strong>{{ client.name }}</strong> (<span class="mono">{{ client.code }}</span>).</p>
+    <p class="text-slate-600">This cannot be undone. A client with invoices on record cannot be deleted, so deactivate the client instead to keep the history.</p>
+  </div>
+  <div class="card-footer">
+    <a href="{% url 'clients:detail' client.pk %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-danger">Delete client</button>
+  </div>
+</form>
+{% endblock %}

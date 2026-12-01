@@ -1,0 +1,312 @@
+{% load pdf_labels %}<!DOCTYPE html>
+<html lang="{% if bn_only %}bn{% else %}en{% endif %}">
+<head>
+<meta charset="utf-8">
+<title>{{ document.number }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 12mm 12mm 18mm 12mm;
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font-family: "Inter", "Noto Sans", sans-serif;
+      font-size: 7.5pt;
+      color: #64748b;
+    }
+  }
+  :root { --accent: {{ brand.accent }}; --soft: {{ brand.accent_soft }}; }
+  * { box-sizing: border-box; }
+  html {
+    font-family: "Inter", "Hind Siliguri", "Noto Sans Bengali", "Noto Sans", sans-serif;
+    font-size: 9pt;
+    line-height: 1.38;
+    color: #1e293b;
+  }
+  body { margin: 0; }
+  .bn { font-family: "Hind Siliguri", "Noto Sans Bengali", "Inter", sans-serif; }
+  .mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 8pt; }
+  .muted { color: #64748b; }
+  .small { font-size: 8pt; }
+  .xs { font-size: 7.5pt; }
+  .strong { font-weight: 600; }
+  .num { text-align: right; white-space: nowrap; }
+  .avoid { page-break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { vertical-align: top; }
+  table.layout td { padding: 0; }
+
+  .watermark {
+    position: fixed; top: 100mm; left: 0; width: 100%;
+    text-align: center; font-size: 88pt; font-weight: 700; letter-spacing: 0.08em;
+    color: rgba(185, 28, 28, 0.09); transform: rotate(-28deg); z-index: -1;
+  }
+
+  .logo { max-height: 15mm; max-width: 42mm; margin-right: 3mm; }
+  .company-name { font-size: 15pt; font-weight: 700; color: #0f172a; line-height: 1.15; }
+  .doc-title {
+    font-size: 21pt; font-weight: 700; color: var(--accent); text-align: right;
+    text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.1;
+  }
+  .rule { border: 0; border-top: 2px solid var(--accent); margin: 4mm 0 4mm; }
+
+  table.meta td { padding: 0.6mm 0; }
+  table.meta td:first-child { color: #64748b; padding-right: 4mm; text-align: right; }
+  table.meta td:last-child { text-align: right; font-weight: 600; white-space: nowrap; }
+
+  .box { border: 1px solid #cbd5e1; border-radius: 1.5mm; padding: 2.5mm 3.2mm; }
+  .box-title {
+    font-size: 7.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+    color: #64748b; margin-bottom: 1mm;
+  }
+  .pair td { padding: 0.35mm 0; }
+  .pair td:first-child { color: #64748b; width: 24mm; padding-right: 2mm; }
+
+  table.items { margin-top: 4mm; }
+  table.items thead { display: table-header-group; }
+  table.items th {
+    background: var(--soft); border-top: 1.5px solid var(--accent); border-bottom: 1px solid var(--accent);
+    padding: 1.8mm 2mm; font-size: 7.5pt; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.03em; text-align: left; color: #0f172a;
+  }
+  table.items th.num { text-align: right; }
+  table.items td { padding: 1.8mm 2mm; border-bottom: 1px solid #e2e8f0; }
+  table.items tr { page-break-inside: avoid; }
+  .item-name { font-weight: 600; color: #0f172a; }
+
+  .summary { margin-top: 4mm; }
+  .summary > tbody > tr > td { padding: 0; }
+  table.totals td { padding: 1.1mm 0; }
+  table.totals td:last-child { text-align: right; white-space: nowrap; }
+  table.totals tr.grand td {
+    border-top: 1.5px solid #0f172a; padding-top: 2mm; font-size: 11pt; font-weight: 700; color: #0f172a;
+  }
+  table.totals tr.balance td { font-weight: 700; color: #0f172a; }
+  table.vat td, table.vat th { padding: 0.8mm 0; font-size: 8pt; }
+  table.vat th { text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0; }
+  table.vat td:not(:first-child), table.vat th:not(:first-child) { text-align: right; }
+
+  .stamp {
+    display: inline-block; margin-top: 2mm; padding: 1mm 4mm; border: 2px solid #047857; color: #047857;
+    font-size: 13pt; font-weight: 700; letter-spacing: 0.12em; transform: rotate(-6deg);
+  }
+  .words { background: var(--soft); border-left: 2px solid var(--accent); padding: 2mm 3mm; margin-bottom: 3mm; }
+
+  .qr { width: 24mm; height: 24mm; }
+  .terms { font-size: 7.3pt; color: #475569; line-height: 1.35; }
+  .sign-line { border-top: 1px solid #94a3b8; margin-top: 15mm; padding-top: 1mm; text-align: center; font-size: 8pt; }
+  .footer-note { margin-top: 5mm; text-align: center; font-size: 7.5pt; color: #64748b; }
+</style>
+</head>
+<body>
+{% if document.status == "cancelled" %}<div class="watermark">CANCELLED</div>{% elif document.status == "draft" %}<div class="watermark">DRAFT</div>{% endif %}
+
+<table class="layout">
+  <tr>
+    <td style="width: 58%;">
+      <table class="layout">
+        <tr>
+          {% if logo_uri %}<td style="width: 1%; white-space: nowrap; vertical-align: middle;"><img src="{{ logo_uri }}" class="logo" alt=""></td>{% endif %}
+          <td style="vertical-align: middle;">
+            <div class="company-name">{{ company.name }}</div>
+            {% if company.tagline %}<div class="muted small">{{ company.tagline }}</div>{% endif %}
+          </td>
+        </tr>
+      </table>
+      <div class="small" style="margin-top: 2mm;">
+        {{ company.address|linebreaksbr }}<br>
+        {% if company.phone %}{% tr "phone" %}: <span class="mono">{{ company.phone }}</span>{% endif %}
+        {% if company.email %}&nbsp;&nbsp;{{ company.email }}{% endif %}
+        {% if company.website %}<br>{{ company.website }}{% endif %}
+        {% if company.bin_number or company.tin_number %}
+        <br>{% if company.bin_number %}{% tr "bin" %}: <span class="mono">{{ company.bin_number }}</span>{% endif %}{% if company.tin_number %}&nbsp;&nbsp;{% tr "tin" %}: <span class="mono">{{ company.tin_number }}</span>{% endif %}
+        {% endif %}
+      </div>
+    </td>
+    <td style="width: 42%;">
+      <div class="doc-title">{% if document.is_quotation %}{% tr "quotation" %}{% else %}{% tr "invoice" %}{% endif %}</div>
+      <table class="meta" style="margin-top: 2.5mm;">
+        <tr><td>{% if document.is_quotation %}{% tr "quotation_no" %}{% else %}{% tr "invoice_no" %}{% endif %}</td><td class="mono">{{ document.number }}</td></tr>
+        <tr><td>{% tr "issue_date" %}</td><td>{{ document.issue_date|bdate|localize_digits:lang }}</td></tr>
+        {% if document.is_quotation %}
+          {% if document.valid_until %}<tr><td>{% tr "valid_until" %}</td><td>{{ document.valid_until|bdate|localize_digits:lang }}</td></tr>{% endif %}
+        {% elif document.due_date %}
+          <tr><td>{% tr "due_date" %}</td><td>{{ document.due_date|bdate|localize_digits:lang }}</td></tr>
+        {% endif %}
+        <tr><td>{% tr "status" %}</td><td>{{ document.display_status }}</td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<hr class="rule">
+
+<table class="layout">
+  <tr>
+    <td style="width: 55%; padding-right: 3mm;">
+      <div class="box">
+        <div class="box-title">{% tr "bill_to" %}</div>
+        <div class="strong" style="font-size: 10pt; color: #0f172a;">{{ document.bill_name }}</div>
+        {% if document.bill_contact %}<div>{{ document.bill_contact }}</div>{% endif %}
+        <div>{{ document.bill_address|linebreaksbr }}</div>
+        <table class="pair" style="margin-top: 1.2mm;">
+          {% if document.bill_phone %}<tr><td>{% tr "phone" %}</td><td class="mono">{{ document.bill_phone }}</td></tr>{% endif %}
+          {% if document.bill_email %}<tr><td>{% tr "email" %}</td><td>{{ document.bill_email }}</td></tr>{% endif %}
+          {% if document.bill_bin %}<tr><td>{% tr "bin" %}</td><td class="mono">{{ document.bill_bin }}</td></tr>{% endif %}
+          {% if document.bill_tin %}<tr><td>{% tr "tin" %}</td><td class="mono">{{ document.bill_tin }}</td></tr>{% endif %}
+        </table>
+      </div>
+    </td>
+    <td style="width: 45%;">
+      <div class="box">
+        <div class="box-title">{% tr "delivery" %}</div>
+        <table class="pair">
+          <tr><td>{% tr "courier" %}</td><td>{{ document.courier_name|default:company.courier_name }}</td></tr>
+          <tr><td>{% tr "zone" %}</td><td>{{ document.get_courier_zone_display }}, {{ document.get_courier_service_display }}</td></tr>
+          {% if document.is_invoice %}<tr><td>{% tr "consignment" %}</td><td class="mono">{{ document.courier_tracking_id|default:"-" }}</td></tr>{% endif %}
+          {% if document.is_cod and document.is_invoice %}<tr><td>{% tr "cod" %}</td><td class="strong">Yes</td></tr>{% endif %}
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<table class="items">
+  <thead>
+    <tr>
+      <th style="width: 5%;">{% tr "sl" %}</th>
+      <th>{% tr "description" %}</th>
+      <th style="width: 14%;">{% tr "warranty" %}</th>
+      <th class="num" style="width: 9%;">{% tr "qty" %}</th>
+      <th class="num" style="width: 13%;">{% tr "unit_price" %}</th>
+      {% if document.vat_enabled %}<th class="num" style="width: 8%;">{% tr "vat_pct" %}</th>{% endif %}
+      <th class="num" style="width: 14%;">{% tr "amount" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td class="muted">{{ forloop.counter|localize_digits:lang }}</td>
+      <td>
+        <div class="item-name">{{ item.description }}</div>
+        {% if item.sku %}<div class="mono muted">{{ item.sku }}</div>{% endif %}
+        {% if item.serial_number %}<div class="xs">{% tr "serial" %}: <span class="mono">{{ item.serial_number }}</span></div>{% endif %}
+        {% if item.warranty_note %}<div class="xs muted">{{ item.warranty_note }}</div>{% endif %}
+      </td>
+      <td class="small">{{ item.warranty|default:"-" }}</td>
+      <td class="num">{{ item.quantity|localize_digits:lang }} {{ item.unit }}</td>
+      <td class="num">{{ item.unit_price|lakh|localize_digits:lang }}</td>
+      {% if document.vat_enabled %}<td class="num">{{ item.vat_rate|floatformat:"-2"|localize_digits:lang }}%</td>{% endif %}
+      <td class="num strong">{{ item.line_total|lakh|localize_digits:lang }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<table class="summary avoid">
+  <tr>
+    <td style="width: 55%; padding-right: 6mm;">
+      <div class="words">
+        <div class="box-title">{% tr "words" %}</div>
+        {% if show_en %}<div class="strong">{{ amount_words_en }}</div>{% endif %}
+        {% if show_bn %}<div class="bn strong">{{ amount_words_bn }}</div>{% endif %}
+      </div>
+      <div class="small muted">{% tr "total_items" %}: {{ total_quantity|localize_digits:lang }}</div>
+      {% if document.vat_enabled and document.vat_amount and vat_rows %}
+      <div style="margin-top: 3mm;">
+        <div class="box-title">{% tr "vat_summary" %}</div>
+        <table class="vat">
+          <tr><th>{% tr "rate" %}</th><th>{% tr "taxable_short" %}</th><th>{% tr "vat" %}</th></tr>
+          {% for row in vat_rows %}
+          <tr><td>{{ row.rate|floatformat:"-2"|localize_digits:lang }}%</td><td>{{ row.taxable|bdt_lang:lang }}</td><td>{{ row.vat|bdt_lang:lang }}</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% endif %}
+      {% if document.notes %}
+      <div style="margin-top: 3mm;">
+        <div class="box-title">{% tr "notes" %}</div>
+        <div class="small">{{ document.notes|linebreaksbr }}</div>
+      </div>
+      {% endif %}
+    </td>
+    <td style="width: 45%;">
+      <table class="totals">
+        <tr><td>{% tr "subtotal" %}</td><td>{{ document.subtotal|bdt_lang:lang }}</td></tr>
+        {% if document.discount_amount %}
+        <tr><td>{% tr "discount" %}</td><td>-{{ document.discount_amount|bdt_lang:lang }}</td></tr>
+        <tr><td>{% tr "taxable" %}</td><td>{{ document.taxable_amount|bdt_lang:lang }}</td></tr>
+        {% endif %}
+        {% if document.vat_enabled %}<tr><td>{% tr "vat" %}</td><td>{{ document.vat_amount|bdt_lang:lang }}</td></tr>{% endif %}
+        {% if document.courier_charge %}<tr><td>{% tr "courier_charge" %}</td><td>{{ document.courier_charge|bdt_lang:lang }}</td></tr>{% endif %}
+        {% if document.ait_amount %}<tr><td>{% tr "ait" %} ({{ document.ait_rate|floatformat:"-2"|localize_digits:lang }}%)</td><td>-{{ document.ait_amount|bdt_lang:lang }}</td></tr>{% endif %}
+        <tr class="grand"><td>{% tr "grand_total" %}</td><td>{{ document.grand_total|bdt_lang:lang }}</td></tr>
+        {% if document.is_invoice and document.status != "draft" and document.status != "cancelled" %}
+        <tr><td>{% tr "paid" %}</td><td>{{ document.amount_paid|bdt_lang:lang }}</td></tr>
+        <tr class="balance"><td>{% tr "balance_due" %}</td><td>{{ document.balance_due|bdt_lang:lang }}</td></tr>
+        {% endif %}
+      </table>
+      {% if document.is_invoice and document.status == "paid" %}<div style="text-align: right;"><span class="stamp">PAID</span></div>{% endif %}
+    </td>
+  </tr>
+</table>
+
+<table class="layout avoid" style="margin-top: 5mm;">
+  <tr>
+    <td style="width: 70%; padding-right: 5mm;">
+      {% if show_payment_block %}
+      <div class="box">
+        <div class="box-title">{% tr "how_to_pay" %}</div>
+        {% if document.is_cod %}
+        <div style="margin-bottom: 1.5mm;"><span class="strong">{% tr "cod" %}</span> ({{ document.courier_name|default:company.courier_name }}). {% tr "cod_collect" %}: <span class="strong">{{ document.balance_due|bdt_lang:lang }}</span></div>
+        {% endif %}
+        {% if company.bkash_number or company.nagad_number or company.rocket_number or company.has_bank_details or company.payment_instructions %}
+        <table class="pair">
+          {% if company.bkash_number %}<tr><td>bKash</td><td class="mono">{{ company.bkash_number }}</td></tr>{% endif %}
+          {% if company.nagad_number %}<tr><td>Nagad</td><td class="mono">{{ company.nagad_number }}</td></tr>{% endif %}
+          {% if company.rocket_number %}<tr><td>Rocket</td><td class="mono">{{ company.rocket_number }}</td></tr>{% endif %}
+          {% if company.has_bank_details %}
+          <tr><td>{% tr "bank_transfer" %}</td><td>{{ company.bank_name }}{% if company.bank_branch %}, {{ company.bank_branch }}{% endif %}</td></tr>
+          {% if company.bank_account_name %}<tr><td>{% tr "acc_name" %}</td><td>{{ company.bank_account_name }}</td></tr>{% endif %}
+          <tr><td>{% tr "acc_no" %}</td><td class="mono">{{ company.bank_account_number }}</td></tr>
+          {% if company.bank_routing %}<tr><td>{% tr "routing" %}</td><td class="mono">{{ company.bank_routing }}</td></tr>{% endif %}
+          {% endif %}
+        </table>
+        {% if company.payment_instructions %}<div class="small" style="margin-top: 1mm;">{{ company.payment_instructions|linebreaksbr }}</div>{% endif %}
+        <div class="xs muted" style="margin-top: 1.5mm;">{% tr "pay_ref" %}</div>
+        {% else %}
+        <div class="small">{% tr "pay_contact" %} <span class="mono">{{ company.whatsapp }}</span></div>
+        {% endif %}
+      </div>
+      {% elif document.is_quotation %}
+      <div class="small muted">{% tr "quote_note" %}</div>
+      {% endif %}
+    </td>
+    <td style="width: 30%; text-align: center;">
+      <img src="{{ qr_uri }}" class="qr" alt="">
+      <div class="xs muted">{% tr "scan" %}</div>
+    </td>
+  </tr>
+</table>
+
+<div style="margin-top: 5mm;">
+  <div class="box-title">{% tr "terms" %}</div>
+  <div class="terms">{{ document.terms|default:company.warranty_terms|linebreaksbr }}</div>
+  <div class="terms" style="margin-top: 1.5mm;">
+    <span class="strong">{% tr "rma" %}:</span> {{ company.rma_hours }}
+    &nbsp;&nbsp;<span class="strong">{% tr "whatsapp" %}:</span> <span class="mono">{{ company.whatsapp }}</span>
+  </div>
+</div>
+
+<table class="layout avoid" style="margin-top: 4mm;">
+  <tr>
+    <td style="width: 38%;"><div class="sign-line">{% tr "received_by" %}</div></td>
+    <td style="width: 24%;"></td>
+    <td style="width: 38%;">
+      <div class="sign-line">{% if company.signatory_name %}<span class="strong">{{ company.signatory_name }}</span><br>{% endif %}{{ company.signatory_title|default:"" }}</div>
+    </td>
+  </tr>
+</table>
+
+<div class="footer-note">{% if document.is_invoice %}{% tr "thanks" %} {% endif %}{% tr "generated" %}. {{ verification_url }}</div>
+</body>
+</html>
